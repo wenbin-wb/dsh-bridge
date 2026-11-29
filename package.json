@@ -1,8 +1,8 @@
 {
   "name": "@wenbin_wb/dsh-bridge",
-  "version": "2.17.10",
+  "version": "2.17.11",
   "description": "DSH 远程连接/远程控制插件（remote control）：手机扫码即可在移动端/公网继续用 DeepSeek Harness，人不在电脑前也能接着干。一键局域网二维码、Cloudflare 公网隧道、自建隧道与微信 / QQ / 飞书 / Telegram Bot（多工作区/会话持久化/媒体/卡片审批/流式输出），无需自己搭公网服务器。",
-  "releaseNotes": "【v2.17.10】\n• 安全修复：修复可绕过访问认证直接调用 DSH 接口的漏洞，请尽快升级\n• 含伪造片段的请求一律拒绝，管理解锁接口只认精确路径\n• 诊断日志改为写入 ~/.dsh/dsh-bridge/diagnostics.log，排障时可自查",
+  "releaseNotes": "【v2.17.11】\n• 新增：自有域名反代访问代理端口，不再提示「DSH 无法连接」\n• 新增：设置页可登记自定义允许来源，支持多行、非法项逐条回报\n• 修复：Web 端发起的提问在 Web 面板看不到卡片（只推了 IM）\n• 修复：重启后遗留轮次的提问静默挂起，手机端毫无提示\n• 新增：提问归属与出站失败写入 diagnostics.log，排障不必再猜",
   "type": "module",
   "main": "lib/index.js",
   "exports": {

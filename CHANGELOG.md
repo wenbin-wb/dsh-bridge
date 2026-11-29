@@ -4,6 +4,47 @@
 
 ---
 
+## [v2.17.11] - 2026-11-29
+
+> 功能版：新增自有域名反代支持与提问通知能力，并修复两处提问卡片丢失问题（#112 / #119 / #120 / #122）。
+
+### ✨ 新功能
+
+- **自定义允许来源**（issue #120）：用自有域名（Nginx / Caddy 等）反代代理端口时，浏览器 Origin 不在白名单，WebSocket 升级被 403、loopback-token 端点被拒，前端报「DSH 无法连接」。设置页新增「自定义允许来源（域名反代）」卡片，登记后**无需重启**即时生效。
+  - 安全边界：只认 `http(s)` 绝对地址；裸域名、`"null"`、`*`、非 http(s) 协议一律拒绝；输入统一收敛为 `url.origin`（丢弃 path/query/hash）。
+  - **不从 `Host` / `X-Forwarded-*` 推导**——那些头可被请求方伪造，自动采信等于自造鉴权绕过面。信任只能由管理员在面板显式授予。
+  - 状态回显按 `adminAuthValid` 门控：未解锁访客读不到「本机信任了哪些域名」。
+- **始终接收提问（alwaysNotifyAsk）**：开启后，电脑端发起的会话（或重启后恢复的遗留轮次）出现提问时，会向白名单内的 IM 对话推送一条提醒。默认关闭，保持「谁发起推给谁」的既有语义。
+
+### 🐛 修复
+
+- **Web 端提问卡片被吃掉**（issue #122 报告）：上一版本把 `alwaysNotifyAsk` 实现成"兜底接管"，而 `user-questions/request` 是 waterfall——接管即不调 `next()`，导致 Web 面板发起的会话根本看不到提问卡片（只推了 IM）。现改为**只提醒、不接管**，两边都可见、都可作答。
+- **重启后提问静默挂起**（issue #119）：`_turnPeers` 是纯内存 Map，DSH 重启即清空，重启前遗留/恢复的轮次没有 peer 记录，提问一律交回宿主 GUI。IM 侧完全静默，实测曾挂起 7.5 小时直至手动中止。现增加提醒层，并在无法归属时也留提示。
+
+### 🛠️ 其它改进
+
+- **提问归属与出站失败写入 `diagnostics.log`**（issue #123）：宿主 logger 默认不落盘，此前"IM 没收到卡片"只能靠猜。现打通 `onDiagnostic` 通道，判定结果、发送意图、发送成败全部可查。
+  - 顺带修复：QQ / 飞书 / Telegram 各自覆盖的 `_sendTextNow` 在发送失败时**只打 logger.warn**，宿主不落盘，用户侧表现为"消息凭空消失"。现均写入诊断日志。
+
+### ✅ 验证
+
+- 新增 `test/custom-origins.test.mjs`（6 条）与 `test/custom-origins-service.test.mjs`（4 条，装配级：登记放行 / 清空立即失效 / 未登记 403 / 无 Origin 客户端不受影响）。
+- 新增 `test/ask-orphan-notice.test.mjs`、`test/ask-diagnostics.test.mjs`，覆盖提醒路径与落盘诊断。
+- 真机验证：Web 发起的会话提问在 Web 面板弹卡片，同时 QQ 收到带会话标识的提醒；诊断日志三条记录完整。
+- 全量 982 项；CI Windows / Ubuntu × Node 22/24 全绿；eslint 0 error。
+
+### ⚠️ 已知问题
+
+- `test/qq-service.test.mjs` 的「DNS 解析后二次校验」用例依赖真实 DNS：部分环境（代理/VPN 的 fake-IP 模式）会把 `127.0.0.1.nip.io` 解析到 `198.18.x`，导致用例本地失败。CI 环境正常。该用例与本次改动无关，计划改为可注入 resolver。
+
+### ⬆️ 升级
+
+```bash
+dsh plugin --profile <profile> update @wenbin_wb/dsh-bridge
+```
+
+或在面板内一键升级后重启 DSH。
+
 ## [v2.17.10] - 2026-11-23
 
 > **安全版，建议所有用户尽快升级**：修复一处可绕过访问认证的漏洞（issue #115，2.17.5–2.17.9 均受影响）。
