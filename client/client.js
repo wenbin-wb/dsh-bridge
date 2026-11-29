@@ -1912,6 +1912,13 @@ var panelEn = {
   "\u7FA4\u804A\u81EA\u52A8\u6388\u6743\uFF08\u65B0\u7FA4\u9996\u6B21 @\u673A\u5668\u4EBA \u81EA\u52A8\u52A0\u5165\u767D\u540D\u5355\uFF0C\u9ED8\u8BA4\u5173\u95ED\uFF09": "Group auto-authorization (first @mention joins the allowlist; default off)",
   "\u5F00\u542F\u540E\uFF0C\u5373\u4F7F\u672C\u8F6E\u662F\u5728\u7535\u8111\u7AEF\u53D1\u8D77\uFF08\u6216 DSH \u91CD\u542F\u540E\u6062\u590D\u7684\u8F6E\u6B21\uFF09\uFF0CAgent \u7684\u63D0\u95EE\u4E5F\u4F1A\u63A8\u9001\u5230\u8FD9\u91CC\uFF1B\u5173\u95ED\uFF08\u9ED8\u8BA4\uFF09\u65F6\u53EA\u5728 IM \u53D1\u8D77\u7684\u8F6E\u6B21\u63A8\u9001\u3002\u63A8\u9001\u76EE\u6807\u59CB\u7EC8\u9650\u4E8E\u4E0A\u65B9\u767D\u540D\u5355\u5185\u7684\u5BF9\u8BDD\u3002": "When on, questions raised by turns started on the desktop (or resumed after a DSH restart) are also pushed here; when off (default) only IM-initiated turns are pushed. Targets are always limited to the allowlist above.",
   "\u59CB\u7EC8\u63A5\u6536\u63D0\u95EE\uFF08\u7535\u8111\u7AEF\u53D1\u8D77\u7684\u8F6E\u6B21\u4E5F\u63A8\u9001\uFF0C\u9ED8\u8BA4\u5173\u95ED\uFF09": "Always receive questions (also for desktop-initiated turns; default off)",
+  "\u81EA\u5B9A\u4E49\u5141\u8BB8\u6765\u6E90\uFF08\u57DF\u540D\u53CD\u4EE3\uFF09": "Custom allowed origins (domain reverse proxy)",
+  "\u7528\u81EA\u6709\u57DF\u540D\uFF08Nginx / Caddy \u7B49\uFF09\u53CD\u4EE3\u672C\u63D2\u4EF6\u7684\u4EE3\u7406\u7AEF\u53E3\u65F6\uFF0C\u5728\u6B64\u767B\u8BB0\u8BE5\u57DF\u540D\uFF0C\u5426\u5219\u9875\u9762\u4F1A\u63D0\u793A\u300CDSH \u65E0\u6CD5\u8FDE\u63A5\u300D\u3002\u6BCF\u884C\u4E00\u4E2A\uFF0C\u9700\u5E26 https:// \u6216 http://\u3002": `When you reverse-proxy this plugin's proxy port through your own domain (Nginx / Caddy etc.), register that domain here, otherwise the page reports "DSH cannot connect". One per line; include https:// or http://.`,
+  "\u26A0\uFE0F \u53EA\u767B\u8BB0\u4F60\u81EA\u5DF1\u638C\u63A7\u7684\u57DF\u540D\u3002\u767B\u8BB0\u540E\uFF0C\u6765\u81EA\u8BE5\u57DF\u540D\u7684\u7F51\u9875\u5C06\u88AB\u5141\u8BB8\u8BFB\u53D6\u672C\u673A\u4EE3\u7406\u7AEF\u53E3\u7684\u54CD\u5E94\uFF08\u542B\u7BA1\u7406\u4EE4\u724C\uFF09\u3002\u4E0D\u8981\u586B\u516C\u5171\u6258\u7BA1\u3001\u77ED\u94FE\u6216\u4ED6\u4EBA\u53EF\u63A7\u5236\u7684\u57DF\u540D\u3002": "\u26A0\uFE0F Only register domains you control. Once registered, pages served from that domain may read responses from the local proxy port, including admin tokens. Never enter public hosting, URL shorteners, or domains controlled by others.",
+  "\u5DF2\u4FDD\u5B58 ${n} \u6761\uFF1B\u4EE5\u4E0B ${m} \u6761\u88AB\u5FFD\u7565\uFF08\u9700 http/https \u7EDD\u5BF9\u5730\u5740\uFF09\uFF1A${list}": "Saved ${n}; the following ${m} were ignored (absolute http/https URL required): ${list}",
+  "\u2713 \u5DF2\u767B\u8BB0 ${n} \u4E2A\u6765\u6E90": "\u2713 Registered ${n} origin(s)",
+  "\u2713 \u5DF2\u6E05\u7A7A": "\u2713 Cleared",
+  "\u6E05\u7A7A": "Clear",
   '\u5F00\u542F\u540E\uFF0C\u6BCF\u8F6E\u7ED3\u675F\u4F1A\u628A"\u6539\u4E86\u54EA\u4E9B\u6587\u4EF6\uFF08+\u589E/-\u5220\uFF09"\u64AD\u62A5\u5230\u5F53\u524D\u4F1A\u8BDD\uFF1B/diff \u53EF\u5BFC\u51FA .patch \u8865\u4E01': "When on, each turn ends with a summary of changed files (+added/-removed); /diff exports a .patch",
   "\u672C\u8F6E\u6539\u52A8\u6458\u8981\uFF08\u6BCF\u8F6E\u64AD\u62A5\u6539\u52A8\u6587\u4EF6\u6E05\u5355\uFF0C\u9ED8\u8BA4\u5F00\u542F\uFF09": "Turn change summary (broadcast changed files each turn; default on)",
   "\u5F00\u542F\u540E\uFF0CAgent \u6267\u884C\u4EFB\u52A1\u671F\u95F4\u53D1\u6D88\u606F\u4F1A\u63D2\u8BDD\u6CE8\u5165\u5230\u5F53\u524D\u8F6E\u6B21\u7684\u4E0B\u4E00\u6B65\uFF08\u4E0D\u6253\u65AD\u6B63\u5728\u8FD0\u884C\u7684\u5DE5\u5177\u8C03\u7528\uFF09\uFF1B\u5173\u95ED\u540E\u6392\u961F\u7B49\u5F85\u5F53\u524D\u4EFB\u52A1\u5B8C\u6210\u540E\u5904\u7406": "When on, messages sent while the Agent is working are injected at its next step (running tool calls are not interrupted); when off, messages wait until the current turn finishes",
@@ -2917,6 +2924,8 @@ var BRIDGE_ENDPOINTS = {
   setTunnelAutoStart: "setTunnelAutoStart",
   saveCustomTunnelConfig: "saveCustomTunnelConfig",
   saveExternalTunnel: "saveExternalTunnel",
+  // issue #120：自定义允许来源（自有域名反代访问代理端口）
+  saveCustomOrigins: "saveCustomOrigins",
   setLanIp: "setLanIp",
   checkVersion: "checkVersion",
   upgradePlugin: "upgradePlugin",
@@ -4149,6 +4158,99 @@ var ExternalTunnelCard = React.memo(function ExternalTunnelCard2({ ext, onSave }
       msg && h("span", {
         style: { fontSize: 12, color: "var(--dsw-alias-label-primary, #0f1115)" }
       }, msg.text)
+    )
+  );
+});
+var CustomOriginsCard = React.memo(function CustomOriginsCard2({ origins, onSave }) {
+  const [text, setText] = React.useState((origins ?? []).join("\n"));
+  const [saving, setSaving] = React.useState(false);
+  const [msg, setMsg] = React.useState(null);
+  React.useEffect(() => {
+    setText((origins ?? []).join("\n"));
+  }, [origins]);
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setMsg(null);
+    try {
+      const res = await onSave(text);
+      const rejected = res?.rejectedOrigins ?? [];
+      const saved = res?.customOrigins ?? [];
+      if (rejected.length) {
+        setMsg({ ok: false, text: localeT("\u5DF2\u4FDD\u5B58 ${n} \u6761\uFF1B\u4EE5\u4E0B ${m} \u6761\u88AB\u5FFD\u7565\uFF08\u9700 http/https \u7EDD\u5BF9\u5730\u5740\uFF09\uFF1A${list}", { n: saved.length, m: rejected.length, list: rejected.join(", ") }) });
+      } else {
+        setMsg({ ok: true, text: saved.length ? localeT("\u2713 \u5DF2\u767B\u8BB0 ${n} \u4E2A\u6765\u6E90", { n: saved.length }) : "\u2713 \u5DF2\u6E05\u7A7A" });
+      }
+    } catch (err) {
+      setMsg({ ok: false, text: err.message || "\u4FDD\u5B58\u5931\u8D25" });
+    } finally {
+      setSaving(false);
+    }
+  };
+  const count = (origins ?? []).length;
+  return h(
+    "div",
+    { style: s.card },
+    h(
+      "div",
+      { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 } },
+      h(
+        "div",
+        { style: { flex: "1 1 auto", minWidth: 0 } },
+        h("div", { style: s.label }, "\u81EA\u5B9A\u4E49\u5141\u8BB8\u6765\u6E90\uFF08\u57DF\u540D\u53CD\u4EE3\uFF09"),
+        h(
+          "div",
+          { style: { ...s.muted, marginTop: 2 } },
+          "\u7528\u81EA\u6709\u57DF\u540D\uFF08Nginx / Caddy \u7B49\uFF09\u53CD\u4EE3\u672C\u63D2\u4EF6\u7684\u4EE3\u7406\u7AEF\u53E3\u65F6\uFF0C\u5728\u6B64\u767B\u8BB0\u8BE5\u57DF\u540D\uFF0C\u5426\u5219\u9875\u9762\u4F1A\u63D0\u793A\u300CDSH \u65E0\u6CD5\u8FDE\u63A5\u300D\u3002\u6BCF\u884C\u4E00\u4E2A\uFF0C\u9700\u5E26 https:// \u6216 http://\u3002"
+        )
+      ),
+      h(StatusTag, { running: count > 0 })
+    ),
+    // 安全提示必须显眼：登记来源等于授权该域名读取本机代理端口的响应
+    h("div", {
+      style: {
+        marginTop: 8,
+        padding: "8px 10px",
+        borderRadius: 6,
+        fontSize: 12,
+        lineHeight: 1.6,
+        background: "var(--dsw-alias-state-warn-bg, #fffbeb)",
+        border: "1px solid var(--dsw-alias-state-warn-border, #fde68a)",
+        color: "var(--dsw-alias-label-primary, #0f1115)"
+      }
+    }, "\u26A0\uFE0F \u53EA\u767B\u8BB0\u4F60\u81EA\u5DF1\u638C\u63A7\u7684\u57DF\u540D\u3002\u767B\u8BB0\u540E\uFF0C\u6765\u81EA\u8BE5\u57DF\u540D\u7684\u7F51\u9875\u5C06\u88AB\u5141\u8BB8\u8BFB\u53D6\u672C\u673A\u4EE3\u7406\u7AEF\u53E3\u7684\u54CD\u5E94\uFF08\u542B\u7BA1\u7406\u4EE4\u724C\uFF09\u3002\u4E0D\u8981\u586B\u516C\u5171\u6258\u7BA1\u3001\u77ED\u94FE\u6216\u4ED6\u4EBA\u53EF\u63A7\u5236\u7684\u57DF\u540D\u3002"),
+    h(
+      "form",
+      { onSubmit: handleSave, style: { marginTop: 10, display: "flex", flexDirection: "column", gap: 8 } },
+      h("textarea", {
+        style: { ...s.input, minHeight: 72, fontFamily: "monospace", fontSize: 12, resize: "vertical" },
+        placeholder: "https://dsh.example.com\nhttps://dsh.example.org:8443",
+        value: text,
+        onChange: (e) => setText(e.target.value)
+      }),
+      h(
+        "div",
+        { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } },
+        h("button", {
+          type: "submit",
+          style: { ...s.btnPri, height: 28, fontSize: 12, padding: "0 12px" },
+          disabled: saving
+        }, saving ? "\u4FDD\u5B58\u4E2D\u2026" : "\u4FDD\u5B58"),
+        count > 0 && h("button", {
+          type: "button",
+          style: { ...s.btnGhost, height: 28, fontSize: 12, padding: "0 10px" },
+          onClick: async () => {
+            setText("");
+            await handleSave({ preventDefault() {
+            } });
+          }
+        }, "\u6E05\u7A7A"),
+        msg && h("span", {
+          // 正文一律 label-primary（项目不变式）：state-*-primary 是填充色，当文字色在浅底上只有 1.95~4.11:1
+          // 失败态改用既有 s.err 那套「红底 + label-primary 正文」的表达，并加边框强调
+          style: msg.ok ? { fontSize: 12, color: "var(--dsw-alias-label-primary, #0f1115)" } : { fontSize: 12, color: "var(--dsw-alias-label-primary, #0f1115)", background: "var(--dsw-alias-state-error-bg,#fef2f2)", border: "1px solid var(--dsw-alias-state-error-border,#fecaca)", borderRadius: 6, padding: "4px 8px" }
+        }, msg.text)
+      )
     )
   );
 });
@@ -7315,6 +7417,10 @@ function BridgePanel({ rpcCall, preferredTab }) {
     }
     return act(BRIDGE_ENDPOINTS.saveCustomTunnelConfig, { serverUrl, accessToken });
   }, [act, tunnelGate]);
+  const saveCustomOrigins = React.useCallback((text) => {
+    const origins = String(text ?? "").split("\n");
+    return act(BRIDGE_ENDPOINTS.saveCustomOrigins, { origins });
+  }, [act]);
   const saveExternalTunnel = React.useCallback((url) => {
     if (tunnelGate) {
       setErr(TUNNEL_PASSWORD_TEXT);
@@ -7489,6 +7595,10 @@ function BridgePanel({ rpcCall, preferredTab }) {
         h(ExternalTunnelCard, {
           ext,
           onSave: saveExternalTunnel
+        }),
+        h(CustomOriginsCard, {
+          origins: status?.customOrigins,
+          onSave: saveCustomOrigins
         })
       )
     );
