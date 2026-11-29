@@ -1111,6 +1111,91 @@ const ExternalTunnelCard = React.memo(function ExternalTunnelCard({ ext, onSave 
   );
 });
 
+// ---- 自定义允许来源（issue #120：自有域名反代访问代理端口）----
+//
+// 背景：用户用 Nginx/Caddy 把自有域名反代到 3082 代理端口时，浏览器的 Origin 不在白名单，
+// WebSocket 升级被 403、loopback-token 被拒，前端报「DSH 无法连接」。这里让用户显式登记域名。
+const CustomOriginsCard = React.memo(function CustomOriginsCard({ origins, onSave }) {
+  const [text, setText] = React.useState((origins ?? []).join('\n'));
+  const [saving, setSaving] = React.useState(false);
+  const [msg, setMsg] = React.useState(null);
+
+  React.useEffect(() => {
+    setText((origins ?? []).join('\n'));
+  }, [origins]);
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setMsg(null);
+    try {
+      const res = await onSave(text);
+      const rejected = res?.rejectedOrigins ?? [];
+      const saved = res?.customOrigins ?? [];
+      if (rejected.length) {
+        // 部分失败必须逐条报出来：用户粘十几行时不能只说"保存成功"
+        // 用整句 + localeT 占位符，避免把片段拼成多个独立的可翻译字面量
+        setMsg({ ok: false, text: localeT('已保存 ${n} 条；以下 ${m} 条被忽略（需 http/https 绝对地址）：${list}', { n: saved.length, m: rejected.length, list: rejected.join(', ') }) });
+      } else {
+        setMsg({ ok: true, text: saved.length ? localeT('✓ 已登记 ${n} 个来源', { n: saved.length }) : '✓ 已清空' });
+      }
+    } catch (err) {
+      setMsg({ ok: false, text: err.message || '保存失败' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const count = (origins ?? []).length;
+  return h('div', { style: s.card },
+    h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 } },
+      h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
+        h('div', { style: s.label }, '自定义允许来源（域名反代）'),
+        h('div', { style: { ...s.muted, marginTop: 2 } },
+          '用自有域名（Nginx / Caddy 等）反代本插件的代理端口时，在此登记该域名，否则页面会提示「DSH 无法连接」。每行一个，需带 https:// 或 http://。'
+        ),
+      ),
+      h(StatusTag, { running: count > 0 }),
+    ),
+    // 安全提示必须显眼：登记来源等于授权该域名读取本机代理端口的响应
+    h('div', {
+      style: {
+        marginTop: 8, padding: '8px 10px', borderRadius: 6, fontSize: 12, lineHeight: 1.6,
+        background: 'var(--dsw-alias-state-warn-bg, #fffbeb)',
+        border: '1px solid var(--dsw-alias-state-warn-border, #fde68a)',
+        color: 'var(--dsw-alias-label-primary, #0f1115)',
+      },
+    }, '⚠️ 只登记你自己掌控的域名。登记后，来自该域名的网页将被允许读取本机代理端口的响应（含管理令牌）。不要填公共托管、短链或他人可控制的域名。'),
+    h('form', { onSubmit: handleSave, style: { marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 } },
+      h('textarea', {
+        style: { ...s.input, minHeight: 72, fontFamily: 'monospace', fontSize: 12, resize: 'vertical' },
+        placeholder: 'https://dsh.example.com\nhttps://dsh.example.org:8443',
+        value: text,
+        onChange: (e) => setText(e.target.value),
+      }),
+      h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
+        h('button', {
+          type: 'submit',
+          style: { ...s.btnPri, height: 28, fontSize: 12, padding: '0 12px' },
+          disabled: saving,
+        }, saving ? '保存中…' : '保存'),
+        count > 0 && h('button', {
+          type: 'button',
+          style: { ...s.btnGhost, height: 28, fontSize: 12, padding: '0 10px' },
+          onClick: async () => { setText(''); await handleSave({ preventDefault() {} }); },
+        }, '清空'),
+        msg && h('span', {
+          // 正文一律 label-primary（项目不变式）：state-*-primary 是填充色，当文字色在浅底上只有 1.95~4.11:1
+          // 失败态改用既有 s.err 那套「红底 + label-primary 正文」的表达，并加边框强调
+          style: msg.ok
+            ? { fontSize: 12, color: 'var(--dsw-alias-label-primary, #0f1115)' }
+            : { fontSize: 12, color: 'var(--dsw-alias-label-primary, #0f1115)', background: 'var(--dsw-alias-state-error-bg,#fef2f2)', border: '1px solid var(--dsw-alias-state-error-border,#fecaca)', borderRadius: 6, padding: '4px 8px' },
+        }, msg.text),
+      ),
+    ),
+  );
+});
+
 // ---- 访问安全认证卡片 ----
 
 const AccessAuthCard = React.memo(function AccessAuthCard({ auth, rpcCall, onUpdate }) {
@@ -4109,6 +4194,11 @@ function BridgePanel({ rpcCall, preferredTab }) {
     return act(BRIDGE_ENDPOINTS.saveCustomTunnelConfig, { serverUrl, accessToken });
   }, [act, tunnelGate]);
 
+  const saveCustomOrigins = React.useCallback((text) => {
+    const origins = String(text ?? '').split('\n');
+    return act(BRIDGE_ENDPOINTS.saveCustomOrigins, { origins });
+  }, [act]);
+
   const saveExternalTunnel = React.useCallback((url) => {
     if (tunnelGate) { setErr(TUNNEL_PASSWORD_TEXT); return; }
     return act(BRIDGE_ENDPOINTS.saveExternalTunnel, { url });
@@ -4273,6 +4363,10 @@ function BridgePanel({ rpcCall, preferredTab }) {
         h(ExternalTunnelCard, {
           ext,
           onSave: saveExternalTunnel,
+        }),
+        h(CustomOriginsCard, {
+          origins: status?.customOrigins,
+          onSave: saveCustomOrigins,
         }),
       ),
     );
