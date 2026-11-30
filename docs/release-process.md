@@ -37,13 +37,15 @@
 > GitHub Release 页面看起来「已发布」，实际 registry 上仍是 `2.17.10`，线上用户「检查更新」完全看不到新版本，
 > 直到有人手动核对才发现。**GitHub Release 存在 ≠ npm 已发布**，两者必须分别校验。
 
-在 `main` 上（HEAD 应正好是 tag）逐条执行，命令里把 `X.Y.Z` 换成本次版本：
+逐条执行，命令里把 `X.Y.Z` 换成本次版本。本清单已在 v2.17.11 上实测可用（含 5 条命令的真实输出）：
 
 ```bash
-# 1) tag 与提交必须一致（tag 打错提交会导致 Release 与 npm 内容不一致）
+# 1) tag 与提交必须一致（**打完 tag 后立即执行**；之后再提交新 commit，
+#    --exact-match 会失效但不代表 tag 有问题，此时改用下一行的 rev-parse 比对）
 git fetch --tags origin
 git describe --tags --exact-match HEAD          # 应输出 vX.Y.Z
-git rev-parse --short HEAD && git ls-remote --tags origin "vX.Y.Z"
+git rev-parse "vX.Y.Z^{commit}" && git rev-parse HEAD   # 两者应相同
+git ls-remote --tags origin "vX.Y.Z"
 
 # 2) npm 版本必须是新版本，且 latest 指向它（v2.17.11 就是漏了这一步）
 npm view @wenbin_wb/dsh-bridge version          # 应输出 X.Y.Z
