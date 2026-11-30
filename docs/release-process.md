@@ -29,7 +29,52 @@
 4. **提交**：合并到 `main`（fast-forward），提交信息 `release: vX.Y.Z — ...`
 5. **打 tag**：`git tag vX.Y.Z && git push origin vX.Y.Z`（触发 GitHub Actions 自动创建 Release）
 6. **npm 发布**：`npm publish`（prepack 自动构建产物）
-7. **验证**：npm 线上版本 + GitHub Release body 是否正确
+7. **发布后校验**：按下一节「发布后校验（必做）」逐条核对，**全部通过才算发版完成**
+
+## 发布后校验（必做）
+
+> 事故（v2.17.11）：另一台机器完成了 合并 → 打 tag → GitHub Release，但 **`npm publish` 没执行**。
+> GitHub Release 页面看起来「已发布」，实际 registry 上仍是 `2.17.10`，线上用户「检查更新」完全看不到新版本，
+> 直到有人手动核对才发现。**GitHub Release 存在 ≠ npm 已发布**，两者必须分别校验。
+
+在 `main` 上（HEAD 应正好是 tag）逐条执行，命令里把 `X.Y.Z` 换成本次版本：
+
+```bash
+# 1) tag 与提交必须一致（tag 打错提交会导致 Release 与 npm 内容不一致）
+git fetch --tags origin
+git describe --tags --exact-match HEAD          # 应输出 vX.Y.Z
+git rev-parse --short HEAD && git ls-remote --tags origin "vX.Y.Z"
+
+# 2) npm 版本必须是新版本，且 latest 指向它（v2.17.11 就是漏了这一步）
+npm view @wenbin_wb/dsh-bridge version          # 应输出 X.Y.Z
+npm view @wenbin_wb/dsh-bridge dist-tags --json # latest 必须等于 X.Y.Z
+
+# 3) registry 上的 releaseNotes 必须是本版内容（面板「更新亮点」读的就是它）
+node -e "fetch('https://registry.npmjs.org/@wenbin_wb%2Fdsh-bridge/X.Y.Z').then(r=>r.json()).then(j=>console.log(j.releaseNotes))"
+
+# 4) GitHub Release 存在、非草稿/预发布、正文非空
+gh release view vX.Y.Z --repo wenbin-wb/dsh-bridge --json isDraft,isPrerelease,body \
+  --template '{{.isDraft}} {{.isPrerelease}} {{len .body}}'
+
+# 5) 线上 tarball 冒烟（确认 prepack 产物真的进了包：client bundle 与 vendor bundle）
+tmp=$(mktemp -d) && cd "$tmp" && npm init -y >/dev/null \
+  && npm i @wenbin_wb/dsh-bridge@X.Y.Z --no-audit --no-fund \
+  && node -e "console.log(require('@wenbin_wb/dsh-bridge/package.json').version)" \
+  && ls node_modules/@wenbin_wb/dsh-bridge/client/client.js \
+        node_modules/@wenbin_wb/dsh-bridge/lib/qq/qqbot-bundled.mjs
+```
+
+处置规则：
+
+| 现象 | 处置 |
+| :--- | :--- |
+| npm 上没有该版本（`404`） | **补执行 `npm publish`**；不要重新打 tag、不要 bump 版本 |
+| `npm view version` 是旧版本 / `latest` 没更新 | 同上传补发；确认 `publishConfig.access=public` 与登录账号 `wenbin_wb` |
+| registry `releaseNotes` 仍是上一版 | 说明发版前漏改 `package.json`；npm 不可覆盖 → bump 补丁版本重发 |
+| tag 指向错误提交 | 删除并重建 tag（`git tag -d` + 远端删除后重推），**npm 未发布前**才可这样修 |
+| Release 缺失或为 draft | 重跑 `release.yml`（或手动发布），npm 侧不受影响 |
+
+> registry 存在**传播延迟**（实测 v2.17.11 从 `publish` 成功到可查询约 2 分钟后才可见）。`npm view` 立刻看到 404 时先等 2–3 分钟再重试，不要急着重复 publish（会因版本已存在而失败）。
 
 ## releaseNotes 格式规范（更新提示用）
 
@@ -53,5 +98,7 @@
 ## 注意事项
 
 - npm **不允许覆盖已发布版本**（403）。发布后发现说明要改，只能 bump 补丁版本——所以发布前确认说明尤其重要。
-- `release.yml` workflow 只创建 GitHub Release，npm 发布是手动步骤，不要漏。
-- 发布后如发现问题，走补丁版本（`vX.Y.Z+1`），不要尝试覆盖。
+- `release.yml` workflow 只创建 GitHub Release，npm 发布是手动步骤，**不要漏**。v2.17.11 就是只做了 tag + Release、漏了 `npm publish`，线上一直停在 2.17.10（详见「发布后校验（必做）」）。
+- **GitHub Release 存在 ≠ npm 已发布**：两者是独立步骤，必须分别校验（tag/Release 由 workflow 自动建，npm 靠人执行）。
+- 发版后如发现问题，走补丁版本（`vX.Y.Z+1`），不要尝试覆盖。
+- 多台机器发版时，先 `git fetch --tags && git checkout main && git pull --ff-only`，确认 `HEAD` 恰好是目标 tag、工作区干净，再执行 `npm publish`——避免在旧代码或脏工作区上发布。
