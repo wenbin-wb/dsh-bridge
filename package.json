@@ -50,7 +50,7 @@
     "espree": "^11.2.0",
     "follow-redirects": "^1.16.1",
     "globals": "^17.11.0",
-    "puppeteer-core": "^25.8.0"
+    "puppeteer-core": "^26.0.0"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1",
