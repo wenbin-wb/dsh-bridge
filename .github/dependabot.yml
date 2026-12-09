@@ -40,3 +40,12 @@ updates:
       interval: monthly
     labels:
       - dependencies
+    groups:
+      # codeql-action 的 init 与 analyze **必须同版本**：只升其中一个，CI 会在
+      # analyze 的 post-action 步骤报
+      #   Loaded a configuration file for version 'X', but running version 'Y'
+      # 两个 step 都红，且单独哪个 PR 都过不了。dependabot 曾把它们拆成 #126/#127
+      # 两个 PR，结果两个都失败，只能手工再合一次——故在此成组，从源头避免。
+      codeql-action:
+        patterns:
+          - "github/codeql-action/*"
