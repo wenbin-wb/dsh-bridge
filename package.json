@@ -1,8 +1,8 @@
 {
   "name": "@wenbin_wb/dsh-bridge",
-  "version": "2.17.11",
+  "version": "2.17.12",
   "description": "DSH 远程连接/远程控制插件（remote control）：手机扫码即可在移动端/公网继续用 DeepSeek Harness，人不在电脑前也能接着干。一键局域网二维码、Cloudflare 公网隧道、自建隧道与微信 / QQ / 飞书 / Telegram Bot（多工作区/会话持久化/媒体/卡片审批/流式输出），无需自己搭公网服务器。",
-  "releaseNotes": "【v2.17.11】\n• 新增：自有域名反代访问代理端口，不再提示「DSH 无法连接」\n• 新增：设置页可登记自定义允许来源，支持多行、非法项逐条回报\n• 修复：Web 端发起的提问在 Web 面板看不到卡片（只推了 IM）\n• 修复：重启后遗留轮次的提问静默挂起，手机端毫无提示\n• 新增：提问归属与出站失败写入 diagnostics.log，排障不必再猜",
+  "releaseNotes": "【v2.17.12】\n• 修复：升级 Node 后微信永久「重连中」——请求头里手写的 Content-Length 所致\n• 修复：fetch 失败不再只报一句 fetch failed，会带出真实错误码便于排查\n• 修复：微信游标失效后自动清空重试，面板「重新连接」不再复用坏游标\n• 依赖：QQ SDK 升至 1.1.0（新增断线自动重连与会话恢复）、飞书 SDK 1.77.0\n• 工程：Lark 打包产物纳入 CI 门禁，避免依赖升级后产物静默不同步",
   "type": "module",
   "main": "lib/index.js",
   "exports": {

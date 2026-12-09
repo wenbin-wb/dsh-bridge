@@ -4,6 +4,46 @@
 
 ---
 
+## [v2.17.12] - 2026-12-09
+
+> 修复版：解决升级 Node 后微信彻底失联的问题（#128），并同步 IM SDK 依赖与打包门禁。
+
+### 🐛 修复
+
+- **微信永久「重连中」**（issue #128，影响 Node 24.14 / undici 7.21.x）：`lib/wechat/gateway.js` 的请求头里手写了 `Content-Length`，`fetch` 规范要求由实现自行计算，undici 该版本会直接抛 `UND_ERR_INVALID_ARG: invalid content-length header`（TCP 都未建立），导致所有 iLink POST 在发出前失败——微信收发全断，只能重启 DSH 恢复。已移除该头，交给 undici 自行计算。
+- **`fetch` 失败只剩一句话**：undici 的失败一律只给 `fetch failed`，真实错误码在 `error.cause` 里。现展开为 `iLink POST <endpoint> fetch failed [UND_ERR_INVALID_ARG]: ...` 并保留 `cause`，POST / GET 两条路径都覆盖；HTTP 状态错误（带 `httpStatus`）原样透传，不破坏 403 独占锁判定。
+- **游标失效自愈**：连续 3 次 `ret=-1` 后清空 `get_updates_buf` 重试，成功一次即清零计数。
+- **面板「重新连接」复用坏游标**：`restart()` 现重置 `syncBuf`，与「新进程 `syncBuf=''`」语义一致。
+
+### 📦 依赖升级
+
+- `@tencent-connect/qqbot-nodejs` 1.0.5 → **1.1.0**（1.0.6 起 gateway 支持连接假死自动检测重连、断线期消息补齐与会话恢复）
+- `@larksuiteoapi/node-sdk` 1.76.0 → **1.77.0**
+- `ws` 8.23.0 → **8.23.1**（改用 `util.types.isAnyArrayBuffer`，跨 realm 更稳）
+- 开发依赖：puppeteer-core 26、eslint 10.16、minimatch 11.0.10、cross-spawn 7.1.2（含两个 Windows 高危修复）
+
+### 🛠️ 工程
+
+- **Lark 打包产物纳入 CI 门禁**：`lib/feishu/lark-bundled.mjs` 内联了 `ws`，此前只校验 QQ 产物与 client 产物，升级 `ws` 后 Lark 产物会静默停在旧版本。现已与 QQ / client 同一组合校验（ubuntu + node 22），并同步到 ws 8.23.1。
+- **codeql-action 同步升级**：`init` 与 `analyze` 必须同版本，否则 CodeQL 报版本不一致；两处同升 v4.39.5，并为 `github/codeql-action/*` 建 dependabot 分组，避免再被拆成两个互相冲突的 PR。
+
+### ✅ 验证
+
+- 新增 `test/wechat-content-length.test.mjs` 5 条：请求头不得含 `Content-Length`、必须展开 `cause`、HTTP 错误不被误包装、自愈阈值与清零、`restart` 重置游标
+- 全量 **987 项**；CI Windows / Ubuntu × Node 22/24 全绿；eslint 0 error
+
+### ⚠️ 已知问题
+
+- `test/qq-service.test.mjs` 的「DNS 解析后二次校验」依赖真实 DNS。在启用 fake-IP 透明代理（域名解析落在 `198.18.0.0/15`）的机器上本地会失败，CI 环境正常。计划改为可注入 resolver，并把该保留段列入内网判定。
+
+### ⬆️ 升级
+
+```bash
+dsh plugin --profile <profile> update @wenbin_wb/dsh-bridge
+```
+
+或在面板内一键升级后重启 DSH。
+
 ## [v2.17.11] - 2026-11-29
 
 > 功能版：新增自有域名反代支持与提问通知能力，并修复两处提问卡片丢失问题（#112 / #119 / #120 / #122）。
