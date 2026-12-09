@@ -33,6 +33,16 @@ jobs:
       # 只在 ubuntu + node 22 上做：esbuild 产物在极端情况下可能带平台相关差异，
       # 四个矩阵全跑会让"构建产物字节一致性"变成跨平台赌注（误报即红灯）。
       # 校验的目的是"源码改了要记得重新打包"，一个稳定组合足够，Windows/Node 24 只跑功能测试。
+      # lib/feishu/lark-bundled.mjs（约 6MB）同样是入库产物，且**内联了 ws**：
+      # ws 升级时若不重打，产物里的 ws 实现会停在旧版本，与运行时 lock 不一致。
+      # 2026-12-09 实测：ws 8.23.0→8.23.1 只重打了 QQ 产物，lark 产物悄悄不同步，
+      # 因为此前没有任何门禁覆盖它。与 QQ 同一个组合校验（ubuntu + node 22）。
+      - name: Verify Lark SDK bundle is up to date
+        if: matrix.os == 'ubuntu-latest' && matrix.node-version == '22'
+        run: |
+          node scripts/bundle-lark.mjs
+          git diff --exit-code -- lib/feishu/lark-bundled.mjs
+
       - name: Verify QQ SDK bundle is up to date
         if: matrix.os == 'ubuntu-latest' && matrix.node-version == 22
         run: |
