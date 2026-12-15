@@ -1,8 +1,8 @@
 {
   "name": "@wenbin_wb/dsh-bridge",
-  "version": "2.17.12",
+  "version": "2.17.13",
   "description": "DSH 远程连接/远程控制插件（remote control）：手机扫码即可在移动端/公网继续用 DeepSeek Harness，人不在电脑前也能接着干。一键局域网二维码、Cloudflare 公网隧道、自建隧道与微信 / QQ / 飞书 / Telegram Bot（多工作区/会话持久化/媒体/卡片审批/流式输出），无需自己搭公网服务器。",
-  "releaseNotes": "【v2.17.12】\n• 修复：升级 Node 后微信永久「重连中」——请求头里手写的 Content-Length 所致\n• 修复：fetch 失败不再只报一句 fetch failed，会带出真实错误码便于排查\n• 修复：微信游标失效后自动清空重试，面板「重新连接」不再复用坏游标\n• 依赖：QQ SDK 升至 1.1.0（新增断线自动重连与会话恢复）、飞书 SDK 1.77.0\n• 工程：Lark 打包产物纳入 CI 门禁，避免依赖升级后产物静默不同步",
+  "releaseNotes": "【v2.17.13】\n• 修复：代理每个请求重签 loopback cookie，导致 DSH 凭据账本膨胀、页面卡死\n• 优化：loopback cookie 按端口缓存复用，默认每小时最多新增一条记录\n• 加固：仅密钥轮换且被拒 cookie 为当前缓存时才重签，避免 401 触发重签风暴\n• 工程：新增 11 条缓存回归用例，覆盖 HTTP/WS、无关 401、并发旧 401",
   "type": "module",
   "main": "lib/index.js",
   "exports": {

@@ -4,6 +4,36 @@
 
 ---
 
+## [v2.17.13] - 2026-12-15
+
+> 修复版：解决代理每个请求重签 loopback cookie 导致 DSH 凭据账本无限膨胀、主线程 CPU 打满、Web 页面打不开的问题（issue #140）。
+
+### 🐛 修复
+
+- **凭据账本无限膨胀、页面卡死**（issue #140，DSH 0.3.0-rc.2）：`lib/index.js` 的每个代理请求都会现签一枚 loopback cookie，载荷里的 `issuedAt` 逐请求变化 → 签名与 DSH 侧 fingerprint 都不同 → 宿主为每条新 fingerprint 追加一条 binding 并整份重写 `~/.dsh/.credentials.yaml`。请求数 N 时总开销 O(N²)，主线程卡在 YAML 解析，`/?token=` 超时。
+  - 修复：新增 `createDshLoopbackCookieCache()`，按 `targetPort` 缓存并复用同一枚 cookie（1 小时有效期、过期前 5 分钟重签）。同一时间窗内所有请求共用同一 fingerprint，宿主 `bind()` 命中已有条目，默认每小时最多新增一条记录。
+  - HTTP 与 WebSocket 两条转发路径统一走缓存；缓存条目记录 `DSH_HOME`，切换凭据目录不复用旧 cookie；`stop()` 清空缓存。
+- **401 不再无条件重签**（复核加固）：只有「被拒的正是当前缓存 cookie」且「`.credentials.yaml` 里的签名密钥确实轮换」才作废缓存，并按端口 1 秒节流读密钥。否则 `/connect` 等匿名路由（缺 launch token 时同样返回 401）或业务层 401 可被用来反复触发重签，把账本重新撑爆。无关 401 也不再占用一次性「cookie 被拒」告警位。
+- **并发旧 cookie 的迟到 401** 不再误清刚签出的新缓存。
+
+### ✅ 验证
+
+- 新增 `test/loopback-cookie-cache.test.mjs` 11 条：缓存命中、提前刷新、密钥轮换自愈、无关 401 不作废、并发旧 401 不误清、密钥读取节流、凭据缺失恢复；装配级覆盖 HTTP 连续 8 请求同一 cookie、`/connect` 401 与正常请求交替、WS 升级复用同一 cookie。
+- 独立子代理复核两个阻断项（任意 401 触发重签、并发旧 401 误清新缓存）均已复测修复。
+- 全量 **998 通过 / 0 失败**；CI Windows / Ubuntu × Node 22/24 全绿；eslint 0 error。
+
+### ⚠️ 已知取舍
+
+- 若在 DSH 设备管理里撤销了 bridge 注入的那枚 loopback 登录（fingerprint 被标记 revoked）而签名密钥未变，当前实现尊重撤销、不自动重签，经代理访问会 401 到缓存 TTL 到期（约 55 分钟）或重启 bridge。需要「撤销后自愈」可后续加限频重签或手动重置入口。
+
+### ⬆️ 升级
+
+```bash
+dsh plugin --profile <profile> update @wenbin_wb/dsh-bridge
+```
+
+或在面板内一键升级后重启 DSH。升级后新请求不再产生新 fingerprint；已膨胀的旧条目会在宿主下次写入时按 `expiresAt` 剪除（最晚约 1 小时），也可手动清理该 record。
+
 ## [v2.17.12] - 2026-12-09
 
 > 修复版：解决升级 Node 后微信彻底失联的问题（#128），并同步 IM SDK 依赖与打包门禁。
