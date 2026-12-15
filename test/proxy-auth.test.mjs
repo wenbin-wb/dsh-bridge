@@ -358,11 +358,13 @@ test('ProxyServer 把隧道地址的 Referer 改写为 loopback（保留路径�
 //
 // 宿主读 cookie 是「同名取第一个」，所以浏览器里残留的同名旧 cookie 会遮住
 // 代理注入的新值；另外宿主会拒绝超过 cookieMaxAgeDays 的有效期，注入的 cookie
-// 又是每请求现签的，没必要签 30 天。这里把两条行为固定下来，同时验证诊断日志
-// 只在首次出现时各打一条。
+// 由代理缓存复用（issue #140），没必要签 30 天。这里把两条行为固定下来，同时验证
+// 诊断日志只在首次出现时各打一条。
 // ---------------------------------------------------------------------------
 
 const LOOPBACK_SECRET = Buffer.alloc(32, 9).toString('base64url')
+/** 模拟宿主轮换签名密钥后，旧 loopback cookie 被 401 拒绝 */
+const ROTATED_SECRET = Buffer.alloc(32, 11).toString('base64url')
 
 function withDshHome(credentialsYaml) {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-bridge-home-'))
@@ -388,7 +390,8 @@ test('注入 loopback cookie 时剔除浏览器残留的同名旧 cookie（issue
   const seen = []
   const backend = createServer((req, res) => {
     seen.push({ url: req.url, cookie: req.headers.cookie })
-    // 第一次 401 模拟「宿主拒绝了我们注入的 cookie」
+    // 第一次 401 模拟「宿主轮换了签名密钥，拒绝我们注入的旧 cookie」
+    if (seen.length === 1) writeFileSync(join(home.dir, '.credentials.yaml'), cookiesYaml(ROTATED_SECRET))
     res.writeHead(seen.length === 1 ? 401 : 200, { 'Content-Type': 'application/json' })
     res.end('{}')
   })
