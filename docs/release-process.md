@@ -51,6 +51,11 @@ git ls-remote --tags origin "vX.Y.Z"
 npm view @wenbin_wb/dsh-bridge version          # 应输出 X.Y.Z
 npm view @wenbin_wb/dsh-bridge dist-tags --json # latest 必须等于 X.Y.Z
 
+# 2b) 本机 npm 可能命中代理/缓存而假报 404 或旧版本（v2.17.13 实测）：
+#     此时不要据 npm view 下结论，直接用 registry API 交叉验证（无本地缓存）
+node -e "fetch('https://registry.npmjs.org/@wenbin_wb%2Fdsh-bridge/X.Y.Z',{headers:{'cache-control':'no-cache'}}).then(r=>r.json()).then(j=>console.log(j.version, j.gitHead))"
+curl -s "https://registry.npmjs.org/-/package/@wenbin_wb%2Fdsh-bridge/dist-tags"   # {"latest":"X.Y.Z"}
+
 # 3) registry 上的 releaseNotes 必须是本版内容（面板「更新亮点」读的就是它）
 node -e "fetch('https://registry.npmjs.org/@wenbin_wb%2Fdsh-bridge/X.Y.Z').then(r=>r.json()).then(j=>console.log(j.releaseNotes))"
 
@@ -72,11 +77,14 @@ tmp=$(mktemp -d) && cd "$tmp" && npm init -y >/dev/null \
 | :--- | :--- |
 | npm 上没有该版本（`404`） | **补执行 `npm publish`**；不要重新打 tag、不要 bump 版本 |
 | `npm view version` 是旧版本 / `latest` 没更新 | 同上传补发；确认 `publishConfig.access=public` 与登录账号 `wenbin_wb` |
+| 重复 `npm publish` 报 `E409 Cannot publish over previously staged version` | 说明该版本**已存在**（可能已发布但本机还看不到）。**立即停止重试**，按 2b 用 registry API 确认版本、`gitHead`、`dist.shasum` 是否与本次 tag 一致；确认后按已发布处理 |
 | registry `releaseNotes` 仍是上一版 | 说明发版前漏改 `package.json`；npm 不可覆盖 → bump 补丁版本重发 |
 | tag 指向错误提交 | 删除并重建 tag（`git tag -d` + 远端删除后重推），**npm 未发布前**才可这样修 |
 | Release 缺失或为 draft | 重跑 `release.yml`（或手动发布），npm 侧不受影响 |
 
 > registry 存在**传播延迟**（实测 v2.17.11 从 `publish` 成功到可查询约 2 分钟后才可见）。`npm view` 立刻看到 404 时先等 2–3 分钟再重试，不要急着重复 publish（会因版本已存在而失败）。
+>
+> 另一种更隐蔽的情况（v2.17.13 实测）：本机启用 fake-IP 透明代理时（域名解析落在 `198.18.0.0/15`），`npm view` 的 packument 请求会被代理/缓存污染，**持续**返回 404 或旧 `latest`，而 registry 上其实早已发布成功（`PUT 202` + `dist.shasum` 与本地一致）。此时以 2b 的 registry API 结果为准；必要时 `npm cache clean --force` 后再查。
 
 ## releaseNotes 格式规范（更新提示用）
 
