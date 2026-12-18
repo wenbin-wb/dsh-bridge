@@ -23,11 +23,24 @@ test('releaseNotes 的版本前缀必须与 package.json 的 version 一致', ()
   )
 })
 
-test('releaseNotes 至少有一条要点，且单条不超过 120 字（客户端会截断）', () => {
+test('releaseNotes 最多 5 条要点、单条不超过 50 字（发布规范，避免更新提示被截断）', () => {
   const lines = pkg.releaseNotes.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
   const bullets = lines.slice(1).filter((line) => line.startsWith('•'))
   assert.ok(bullets.length >= 1, '至少需要一条以「•」开头的更新要点')
+  assert.ok(bullets.length <= 5, `最多 5 条更新要点（当前 ${bullets.length} 条）`)
   for (const line of bullets) {
-    assert.ok(line.length <= 120, `单条要点超过 120 字会被客户端截断：${line.slice(0, 30)}…`)
+    assert.ok(line.length <= 50, `单条要点超过 50 字不符合发布规范：${line.slice(0, 30)}…`)
+    assert.doesNotMatch(line, /\*\*|^#|\[[^\]]+\]\(/, 'releaseNotes 按纯文本展示，不写 Markdown 语法')
   }
+})
+
+test('CHANGELOG 顶部版本条目与 package.json 的 version 一致', () => {
+  const changelog = readFileSync(resolve(repoRoot, 'CHANGELOG.md'), 'utf8')
+  const firstVersion = /^## \[v([^\]]+)\]/m.exec(changelog)
+  assert.ok(firstVersion, 'CHANGELOG 应包含 ## [vX.Y.Z] 形式的版本条目')
+  assert.equal(
+    firstVersion[1],
+    pkg.version,
+    'CHANGELOG 顶部版本必须与 package.json 的 version 一致（发版漏改会误导用户）',
+  )
 })

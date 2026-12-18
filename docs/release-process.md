@@ -19,9 +19,9 @@
 ## 发布流程
 
 1. **改版本**：`package.json` 的 `version` + `releaseNotes`
-2. **写 CHANGELOG**：`CHANGELOG.md` 顶部新增对应版本条目
+2. **写 CHANGELOG**：`CHANGELOG.md` 顶部新增对应版本条目（版本号一致性由 `test/release-notes.test.mjs` 校验）
 3. **构建与测试**：
-   - `npm run build:client`（**必须**：客户端产物要与源码同步，`npm test` 有一项断言会校验产物内嵌的 CSS 与源码逐字一致）
+   - `npm run build:client`（`npm test` 会逐字校验 `client/client.js` 与源码构建结果一致，忘了构建会直接失败）
    - `npm test` + `npm run lint`
    - `npm run verify:mobile-ui`（**发布前必做**：跑真实 GUI 的移动端行为验收，9 个套件（清单以 `test/browser/run-all.mjs` 的 SUITES 为准）。需要 dsh web 正在运行；Chrome 路径可用 `PUPPETEER_EXECUTABLE_PATH` 指定。它不在 CI 里跑，因为 CI 没有宿主）
    - `npm run build:banner`（**仅当 `docs/screenshots/` 素材有变、需要重出 README banner 时执行**；输入没变时应跳过，否则只会产生 JPEG 重编码噪声。注意该脚本默认 Chrome 路径是写死的 Windows 路径，需用 `PUPPETEER_EXECUTABLE_PATH` 覆盖）
@@ -88,13 +88,7 @@ tmp=$(mktemp -d) && cd "$tmp" && npm init -y >/dev/null \
 
 ## releaseNotes 格式规范（更新提示用）
 
-`package.json` 的 `releaseNotes` 会被插件「检查更新」直接展示在面板里（`lib/index.js` 的 `checkVersion()` 从 npm registry 读取 → 客户端 `formatReleaseNotes()` 归一后渲染），因此**格式必须固定**，否则旧格式会在卡片里挤成一坨：
-
-1. **第一行**：`【vX.Y.Z】`（版本前缀，只此一处；客户端渲染时会自动去掉，不重复显示）；
-2. **其后每行一条**：以 `• ` 开头，一条一句话、**不超过 50 字**，最多 **5 条**；
-3. 只写**用户可感知**的变更：新功能 / 真实修复；不写内部重构、不写 issue 编号、不写开发过程；
-4. 允许的强调：直接写文字，不要用 `**加粗**`、`##`、表格、链接等 Markdown 语法（卡片按纯文本渲染）；
-5. 多条目用换行分隔（客户端 `white-space: pre-line` + 归一化逻辑兼容旧的一整段写法，但新版本一律按本规范写）。
+版本前缀、要点条数/字数、纯文本限制由 `test/release-notes.test.mjs` 强制；客户端归一化行为见 `test/update-notes.test.mjs`。这里只保留测试无法判断的写作取向：
 
 ---
 
@@ -104,11 +98,11 @@ tmp=$(mktemp -d) && cd "$tmp" && npm init -y >/dev/null \
 - ❌ 不写开发过程中自己引入又修复的内部 bug
 - ❌ 不罗列内部重构/清理细节（一句话概括即可）
 - ✅ 修复类条目建议**合并成一条概括**，不逐条展开技术实现
+- 多条目换行分隔；历史一整段写法只用于兼容，新版本不采用
 
 ## 注意事项
 
-- npm **不允许覆盖已发布版本**（403）。发布后发现说明要改，只能 bump 补丁版本——所以发布前确认说明尤其重要。
-- `release.yml` workflow 只创建 GitHub Release，npm 发布是手动步骤，**不要漏**。v2.17.11 就是只做了 tag + Release、漏了 `npm publish`，线上一直停在 2.17.10（详见「发布后校验（必做）」）。
-- **GitHub Release 存在 ≠ npm 已发布**：两者是独立步骤，必须分别校验（tag/Release 由 workflow 自动建，npm 靠人执行）。
-- 发版后如发现问题，走补丁版本（`vX.Y.Z+1`），不要尝试覆盖。
+- npm **不允许覆盖已发布版本**（403）；发版后要改说明只能补丁版本重发，所以发布前确认尤其重要。
+- `release.yml` 只创建 GitHub Release，npm 发布是手动步骤；**GitHub Release 存在 ≠ npm 已发布**，两者分别校验（见上节）。
+- 发版后如发现问题，走补丁版本（`vX.Y.Z+1`）。
 - 多台机器发版时，先 `git fetch --tags && git checkout main && git pull --ff-only`，确认 `HEAD` 恰好是目标 tag、工作区干净，再执行 `npm publish`——避免在旧代码或脏工作区上发布。
