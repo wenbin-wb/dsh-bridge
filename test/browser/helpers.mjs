@@ -213,7 +213,8 @@ export async function ensureSidebarVisible(page, { settleMs = 700, tries = 3 } =
   for (let i = 0; i < tries; i += 1) {
     const clicked = await page.evaluate(() => {
       const btn = [...document.querySelectorAll('button, [role="button"]')].find((b) => {
-        if ((b.getAttribute('aria-label') || '') !== 'Open sidebar') return false
+        // 中文宿主是「打开侧边栏」，英文是 "Open sidebar"——按语义匹配而非精确字符串
+        if (!/^(Open sidebar|打开侧边栏|展开侧边栏)$/.test((b.getAttribute('aria-label') || '').trim())) return false
         const r = b.getBoundingClientRect()
         return r.x >= 0 && r.width > 0 && r.y >= 0 && r.y < window.innerHeight
       })
@@ -241,20 +242,39 @@ export async function ensureSidebarVisible(page, { settleMs = 700, tries = 3 } =
 export async function dismissBlockingOverlays(page, { maxRounds = 4, settleMs = 700 } = {}) {
   for (let round = 0; round < maxRounds; round += 1) {
     const state = await page.evaluate(() => {
-      const masks = [...document.querySelectorAll('[class*="_mask"], [class*="overlay"]')].filter((el) => {
+      // 只把"自带遮罩"当作阻塞源：宿主 `_mask` / 首次安装须知的 `dshp-auth-mask`。
+      // 不能用「center 在 [role=dialog] 内 ⇒ 不阻塞」——遮挡弹层自己就在 dialog 里，
+      // 那条判据会把正在挡路的弹层误判成"无阻塞"（实测因此一直返回已清场）。
+      const blockers = [...document.querySelectorAll('[class*="_mask"], [class*="dshp-auth-mask"], [class*="auth-mask"]')].filter((el) => {
         const r = el.getBoundingClientRect()
-        // 只认"盖住大半个屏幕"的遮罩，避免把面板自身的半透明层算进来
         return r.width >= window.innerWidth * 0.9 && r.height >= window.innerHeight * 0.9
       })
       const center = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)
-      const blocked = masks.length > 0 && Boolean(center) && !(center.closest?.('[class*="_panel"], [role="dialog"]'))
+      // 设置面板自身的 overlay 不算阻塞（那是被测对象）
+      const centerInSettings = Boolean(center?.closest?.('[class*="VOzbGW_overlay"]'))
+      const blocked = blockers.length > 0 && !centerInSettings
+      // 部分「首次安装须知」弹层（dsh-purge 的 dshp-auth-legal）要求先勾选条款，
+      // 确认按钮默认 disabled —— 不先勾选就永远点不动，表现为"遮罩一直在"。
+      const boxes = [...document.querySelectorAll('[class*="dshp-auth"] input[type="checkbox"], [class*="auth-legal"] input[type="checkbox"]')]
+      const unchecked = boxes.filter((b) => !b.checked)
+      if (unchecked.length > 0) {
+        for (const box of unchecked) box.click()
+        // 本轮有动作（勾选），交给下一轮去点确认按钮——不能在这里 return false
+        return { blocked, clicked: true, ticked: true }
+      }
       const btn = [...document.querySelectorAll('button, [role="button"]')].find((b) => {
         const text = (b.textContent || '').trim()
         const label = (b.getAttribute('aria-label') || '').trim()
-        return /^(Continue|继续|Got it|知道了|Close|关闭|Skip|跳过)$/.test(text)
+        // 优先认「首次安装须知」这类自带弹层（dsh-purge 的 dshp-auth-legal）：
+        // 它的确认按钮文案是「我已知晓并继续」/「确认」，比通用文案更精准。
+        if (b.closest('[class*="dshp-auth"], [class*="auth-legal"]')) {
+          return /我已知晓|^(确认|知道了|同意|Continue|OK|Got it)$/.test(text)
+        }
+        return /我已知晓|^(Continue|继续|Got it|知道了|Close|关闭|Skip|跳过|确认|同意)$/.test(text)
           || /^(Close|关闭|Dismiss|Close dialog)$/i.test(label)
       })
       if (!btn) return { blocked, clicked: false }
+      if (btn.disabled) return { blocked, clicked: false, disabled: true }
       btn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       return { blocked, clicked: true }
     }).catch(() => ({ blocked: false, clicked: false }))
@@ -263,12 +283,13 @@ export async function dismissBlockingOverlays(page, { maxRounds = 4, settleMs = 
     await new Promise((resolve) => setTimeout(resolve, settleMs))
   }
   const stillBlocked = await page.evaluate(() => {
-    const masks = [...document.querySelectorAll('[class*="_mask"], [class*="overlay"]')].filter((el) => {
+    const blockers = [...document.querySelectorAll('[class*="_mask"], [class*="dshp-auth-mask"], [class*="auth-mask"]')].filter((el) => {
       const r = el.getBoundingClientRect()
       return r.width >= window.innerWidth * 0.9 && r.height >= window.innerHeight * 0.9
     })
     const center = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)
-    return masks.length > 0 && Boolean(center) && !(center.closest?.('[class*="_panel"], [role="dialog"]'))
+    const centerInSettings = Boolean(center?.closest?.('[class*="VOzbGW_overlay"]'))
+    return blockers.length > 0 && !centerInSettings
   }).catch(() => false)
   return !stillBlocked
 }
