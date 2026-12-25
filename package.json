@@ -1,8 +1,8 @@
 {
   "name": "@wenbin_wb/dsh-bridge",
-  "version": "2.17.13",
+  "version": "2.17.14",
   "description": "DSH 远程连接/远程控制插件（remote control）：手机扫码即可在移动端/公网继续用 DeepSeek Harness，人不在电脑前也能接着干。一键局域网二维码、Cloudflare 公网隧道、自建隧道与微信 / QQ / 飞书 / Telegram Bot（多工作区/会话持久化/媒体/卡片审批/流式输出），无需自己搭公网服务器。",
-  "releaseNotes": "【v2.17.13】\n• 修复：代理每个请求重签 loopback cookie，导致 DSH 凭据账本膨胀、页面卡死\n• 优化：loopback cookie 按端口缓存复用，默认每小时最多新增一条记录\n• 加固：仅密钥轮换且被拒 cookie 为当前缓存时才重签，避免 401 触发重签风暴\n• 工程：新增 11 条缓存回归用例，覆盖 HTTP/WS、无关 401、并发旧 401",
+  "releaseNotes": "【v2.17.14】\n• 修复：自建隧道重连耗尽后无法重新开启，只能重启 DSH\n• 修复：重连耗尽时提示底层网络错误，而非「重连已失败」\n• 依赖：ws / protobufjs / axios / 飞书 SDK 升级，内联产物已同步",
   "type": "module",
   "main": "lib/index.js",
   "exports": {

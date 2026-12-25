@@ -4,6 +4,47 @@
 
 ---
 
+## [v2.17.14] - 2026-12-25
+
+> 修复版：解决自建隧道重连耗尽后无法从面板重新开启的问题（issue #144），并同步依赖与内联产物。
+
+### 🐛 修复
+
+- **重连耗尽后无法重新开启自建隧道**（issue #144）：`_scheduleReconnect()` 在 5 次重连全部失败后只设 `error` 状态、**不清掉 `customTunnel` 实例**；而 `startCustomTunnel()` 见到残留实例就直接抛「自建隧道已在运行」，面板在 `running=false` 时又只渲染「开启」按钮 —— 三者叠加导致死锁，只能重启 DSH。
+  - 修复：`startCustomTunnel()` 只在现有客户端仍处于活动态（`connected` / `connecting` / `ready`）时拒绝重复开启；`error` 等已断连状态先 `disconnect()`（同时清掉重连计时器）再重建。
+- **重连耗尽的终态文案被底层错误覆盖**（issue #144 次要项）：ws 的 `'close'` 同步触发、而 `connect()` 的 catch 落在微任务里执行更晚，于是「Failed to reconnect after 5 attempts」被最后一次的 `socket hang up` 覆盖，用户看到的是没有行动指引的底层错误。
+  - 修复：新增 `reconnectExhausted` 标记，耗尽后 `connect()` 的 catch 不再写入底层错误；连接成功后复位。
+
+### 📦 依赖升级
+
+- `ws` 8.23.1 → **8.23.4**
+- `protobufjs` 7.6.5 → **7.6.6**
+- `axios` 1.20.0 → **1.23.0**
+- `@larksuiteoapi/node-sdk` 1.77.0 → **1.78.0**，`@puppeteer/browsers` 3.3.1 → 3.3.3
+
+### 🛠️ 工程
+
+- **四个依赖 PR 的内联产物全部同步**：`protobufjs`（飞书 SDK 内联）、`axios`（飞书 SDK 依赖）、`ws`（QQ + 飞书双产物）、`lark SDK` 升级都会改变 `lib/feishu/lark-bundled.mjs` / `lib/qq/qqbot-bundled.mjs`。逐分支重打并做幂等复验，合并后再按组合后的 lock 全量重装重打一次，确认 `git status` 干净、无产物漂移。
+- 发版校验清单补充 registry API 交叉验证（`docs/release-process.md`），用于识别 `npm view` 因本机 fake-IP 代理假报 404 的情况。
+
+### ✅ 验证
+
+- 新增 `test/tunnel-reconnect-recovery.test.mjs` 3 条：残留 error 实例被替换并重连成功 / 活动实例仍拒绝重复开启 / **真实** `CustomTunnelClient` 走完 5 次重连耗尽后终态文案正确
+- 「终态文案」用例做了反证：回退修复后该用例变红，确认断言不是空壳
+- 全量 **1010 通过 / 0 失败**；CI Windows / Ubuntu × Node 22/24 + CodeQL 全绿；eslint 0 error
+
+### ⚠️ 已知取舍
+
+- 面板在 `error` 残留态**没有独立的「关闭」按钮**：修复后点「开启」即可重建，残留对象由 `startCustomTunnel()` 内的 `disconnect()` 清理，不构成资源泄漏。若需要「彻底停掉后台对象」的入口，可单独提出。
+
+### ⬆️ 升级
+
+```bash
+dsh plugin --profile <profile> update @wenbin_wb/dsh-bridge
+```
+
+或在面板内一键升级后重启 DSH。
+
 ## [v2.17.13] - 2026-12-15
 
 > 修复版：解决代理每个请求重签 loopback cookie 导致 DSH 凭据账本无限膨胀、主线程 CPU 打满、Web 页面打不开的问题（issue #140）。
