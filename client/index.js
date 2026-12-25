@@ -3148,7 +3148,7 @@ function RestartDshCard({ rpcCall }) {
         '🔄 DSH 服务平滑重启'
       ),
       h('div', { style: { ...s.muted, marginTop: 3 } },
-        '优雅退出并重新拉起当前 DSH 进程与所有插件服务，前端将在几秒后自动探测重连并刷新页面。'
+        '退出并重新启动 DSH：Web 版会重新拉起宿主并自动重连；桌面版会关闭并自动重新打开应用窗口。'
       ),
     ),
     !restarting && !status && h('button', {
