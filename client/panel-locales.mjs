@@ -387,7 +387,7 @@ export const panelEn = {
   "当前有任务正在运行，重启会中断它们。确定继续吗？": "Tasks are still running; restarting will interrupt them. Continue?",
   "未知原因": "Unknown cause",
   "🔄 DSH 服务平滑重启": "🔄 Graceful DSH restart",
-  "优雅退出并重新拉起当前 DSH 进程与所有插件服务，前端将在几秒后自动探测重连并刷新页面。": "Gracefully exits and restarts the DSH process and all plugin services; the front end reconnects automatically within seconds and refreshes the page.",
+  "退出并重新启动 DSH：Web 版会重新拉起宿主并自动重连；桌面版会关闭并自动重新打开应用窗口。": "Restarts DSH: on Web the host is relaunched and the page reconnects automatically; on Desktop the app closes and reopens automatically.",
   "🔄 立即重启 DSH 服务": "🔄 Restart DSH now",
   "正在调度…": "Scheduling…",
   "📱 移动端页面改写层": "📱 Mobile page-rewrite layer",
