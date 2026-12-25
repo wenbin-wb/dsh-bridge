@@ -191,6 +191,89 @@ export async function waitForSelector(page, selector, timeoutMs = 4000, stepMs =
 }
 
 /**
+ * 窄屏下确保左侧栏（抽屉）已展开（DSH 0.4.0-alpha.1 实测）。
+ *
+ * 0.4 把设置入口移进「账号菜单」，而窄屏时该按钮位于抽屉内（x 为负），
+ * 合成点击会落在抽屉外或被 mask 吞掉。先点视口内的「展开侧栏」按钮，
+ * 等抽屉滑出后再找入口。宽屏/旧宿主上账号菜单本就可见，直接返回 true。
+ *
+ * @returns {Promise<boolean>} 侧栏入口是否已可见
+ */
+export async function ensureSidebarVisible(page, { settleMs = 700, tries = 3 } = {}) {
+  const entryVisible = () => page.evaluate(() => {
+    const btns = [...document.querySelectorAll('[aria-haspopup="menu"], button')]
+    return btns.some((b) => {
+      const label = (b.getAttribute('aria-label') || '')
+      if (!/账号菜单|账户菜单|Account menu/i.test(label)) return false
+      const r = b.getBoundingClientRect()
+      return r.x >= 0 && r.width > 0
+    })
+  }).catch(() => false)
+  if (await entryVisible()) return true
+  for (let i = 0; i < tries; i += 1) {
+    const clicked = await page.evaluate(() => {
+      const btn = [...document.querySelectorAll('button, [role="button"]')].find((b) => {
+        if ((b.getAttribute('aria-label') || '') !== 'Open sidebar') return false
+        const r = b.getBoundingClientRect()
+        return r.x >= 0 && r.width > 0 && r.y >= 0 && r.y < window.innerHeight
+      })
+      if (!btn) return false
+      btn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      return true
+    }).catch(() => false)
+    if (!clicked) return false
+    await new Promise((resolve) => setTimeout(resolve, settleMs))
+    if (await entryVisible()) return true
+  }
+  return false
+}
+
+/**
+ * 关掉可能挡住全屏的欢迎/公告/引导弹层（DSH 0.4.0-alpha.1 实测）。
+ *
+ * 0.4 alpha 首次打开会弹「Preview Notice」引导层，其 `_mask` 覆盖整屏，
+ * 导致后续任何合成/真实点击都落在 mask 上——表现为"按钮点了没反应"，
+ * 进而被误判成"插件的入口定位坏了"。这里按文本/关闭语义逐级点掉，
+ * 最多尝试 `maxRounds` 轮，仍有遮挡就如实返回 false（不静默放过）。
+ *
+ * @returns {Promise<boolean>} 是否已清空遮挡
+ */
+export async function dismissBlockingOverlays(page, { maxRounds = 4, settleMs = 700 } = {}) {
+  for (let round = 0; round < maxRounds; round += 1) {
+    const state = await page.evaluate(() => {
+      const masks = [...document.querySelectorAll('[class*="_mask"], [class*="overlay"]')].filter((el) => {
+        const r = el.getBoundingClientRect()
+        // 只认"盖住大半个屏幕"的遮罩，避免把面板自身的半透明层算进来
+        return r.width >= window.innerWidth * 0.9 && r.height >= window.innerHeight * 0.9
+      })
+      const center = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)
+      const blocked = masks.length > 0 && Boolean(center) && !(center.closest?.('[class*="_panel"], [role="dialog"]'))
+      const btn = [...document.querySelectorAll('button, [role="button"]')].find((b) => {
+        const text = (b.textContent || '').trim()
+        const label = (b.getAttribute('aria-label') || '').trim()
+        return /^(Continue|继续|Got it|知道了|Close|关闭|Skip|跳过)$/.test(text)
+          || /^(Close|关闭|Dismiss|Close dialog)$/i.test(label)
+      })
+      if (!btn) return { blocked, clicked: false }
+      btn.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      return { blocked, clicked: true }
+    }).catch(() => ({ blocked: false, clicked: false }))
+    if (!state.blocked) return true
+    if (!state.clicked) return false
+    await new Promise((resolve) => setTimeout(resolve, settleMs))
+  }
+  const stillBlocked = await page.evaluate(() => {
+    const masks = [...document.querySelectorAll('[class*="_mask"], [class*="overlay"]')].filter((el) => {
+      const r = el.getBoundingClientRect()
+      return r.width >= window.innerWidth * 0.9 && r.height >= window.innerHeight * 0.9
+    })
+    const center = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)
+    return masks.length > 0 && Boolean(center) && !(center.closest?.('[class*="_panel"], [role="dialog"]'))
+  }).catch(() => false)
+  return !stillBlocked
+}
+
+/**
  * 打开设置弹窗（Issue #72 测试债）：入口随宿主版本与界面语言而变——
  * 老套件一律点 `button[aria-label="Settings"]`，在中文界面（aria-label="设置"）或
  * 0.1.x 那种无 aria-label 的裸图标轨道按钮上直接落空，于是"宿主换代次"被误报成
@@ -206,6 +289,10 @@ export async function waitForSelector(page, selector, timeoutMs = 4000, stepMs =
  * @returns {Promise<boolean>} 设置弹窗是否已稳定打开
  */
 export async function openSettings(page, families = null, { attempts = 6, timeoutMs = 4000, settleMs = 800, waitForEntryMs = 8000 } = {}) {
+  // 0.4 alpha 的引导层会盖住整屏，先清场再找入口（否则点击全落在 mask 上）
+  await dismissBlockingOverlays(page).catch(() => false);
+  // 窄屏下设置入口在抽屉里：先展开侧栏，否则点击必然落空
+  await ensureSidebarVisible(page).catch(() => false);
   const fams = families ?? await readHostFamilies(page);
   const overlaySel = settingsOverlaySelector(fams);
   // 入口按钮本身也是懒渲染的：负载高时 4s 后可能还没出现，此时直接 return false 会把
