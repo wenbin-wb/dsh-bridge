@@ -174,8 +174,11 @@ for (const vp of VIEWPORTS) {
   say(`${vp.name} 详情页：内容区高度未被动作栏挤没`, (detail.optionsH ?? 0) >= 150, `optionsH=${detail.optionsH}`);
   await page.screenshot({ path: path.join(SHOTS, `${vp.name}__detail.png`) });
 
-  // 返回仍可用
-  await page.evaluate(() => document.querySelector('div[class*="VOzbGW_navTitle"]').click());
+  // 返回仍可用。
+  // 点的是 nav（返回行整行）而不是 navTitle：宿主把返回处理绑在 nav 上，且会忽略落在
+  // 子元素上的事件——实测对 navTitle 派发 click（合成或真实鼠标点击）都不生效，
+  // 对 nav 派发则正常回到列表（本轮 320/375/390/412 四视口均验证过）。
+  await page.evaluate(() => document.querySelector('nav[class*="VOzbGW_nav"]').click());
   await new Promise((r) => setTimeout(r, 800));
   say(`${vp.name} 详情页：点返回行仍能回到列表`, await page.evaluate(() => !document.querySelector('[class*="VOzbGW_panel"]').getAttribute('data-dshbr-settings-view')));
   await page.close();

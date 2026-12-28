@@ -1068,9 +1068,11 @@ export const MOBILE_STYLES_CSS = `
          把两者拉回同一行的办法。 */
       html[data-dshbr-drilldown="ready"] button[class*="__F_SETTINGS__close"] {
         position: absolute !important;
-        /* 40×40 触控区（宿主原为 28px）：配 top/right 4px 后中心落在 y=24，
-           与标题文字中心（约 23）基本重合；右侧 4+40=44px 的占位仍在标题 52px 留白之内。 */
-        top: 4px !important;
+        /* 40×40 触控区（宿主原为 28px）。垂直位置必须与标题行「同心」：
+           标题行被撑到 40px 并垂直居中后文字中心在 面板顶+20，因此 ✕ 用 top:0 + 40px 高
+           → 中心同样是 面板顶+20。此前用 top:4 → 中心 面板顶+24，比标题文字中心低 13px
+           （0.3/0.4 实测 ✕y=43 vs 标题 30），「✕ 与标题同一行」断言必然失败。 */
+        top: 0px !important;
         right: 4px !important;
         width: 40px !important;
         height: 40px !important;
@@ -1131,10 +1133,22 @@ export const MOBILE_STYLES_CSS = `
       html[data-dshbr-drilldown="ready"] div[class*="__F_SETTINGS__navTitle"] {
         font-size: 17px !important;
         line-height: 1.3 !important;
+        /* 与 40px 的 ✕ 同心：撑到 40px 并垂直居中（见上面 ✕ 的 top:0 说明） */
+        min-height: 40px !important;
+        display: flex !important;
+        align-items: center !important;
+        /* 详情页的「‹ 标题」是返回入口，宿主的点击处理绑在 nav 上且会忽略落在子元素上的
+           事件（实测点 navTitle 无效、点 nav 有效）。标题占满第一行，手指几乎必然点在
+           标题上 —— 不放行穿透的话，用户点返回行等于没点。 */
+        pointer-events: none !important;
         /* 不可折行的超长 token（无空格长串）会整块溢出、把文字顶到 ✕ 下面。
            独立验收实测 81 字符无空格标题时文字右端 823px、与 ✕ 交叠 707px²。
            overflow-wrap: anywhere 让这种 token 也能断行 —— 留白只管盒内，管不住溢出。 */
         overflow-wrap: anywhere !important;
+        /* 宿主给标题设了 white-space: nowrap 时 overflow-wrap 会被压制、**根本不换行**
+           （0.3/0.4 实测：320 宽下 81 个字符的标题右端仍到 599px，直接压到 ✕ 下面）。
+           必须显式恢复可换行，overflow-wrap 才有意义。 */
+        white-space: normal !important;
         /* 右侧 52px 给绝对定位的 ✕ 让位（紧邻规则里的声明会被后置同名规则覆盖，
            所以留白必须写在这一条上，不能只写在前面那条） */
         padding: 0 52px 4px 4px !important;
