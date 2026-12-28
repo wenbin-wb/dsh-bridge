@@ -1162,10 +1162,6 @@ var MOBILE_STYLES_CSS = `
         min-height: 40px !important;
         display: flex !important;
         align-items: center !important;
-        /* \u8BE6\u60C5\u9875\u7684\u300C\u2039 \u6807\u9898\u300D\u662F\u8FD4\u56DE\u5165\u53E3\uFF0C\u5BBF\u4E3B\u7684\u70B9\u51FB\u5904\u7406\u7ED1\u5728 nav \u4E0A\u4E14\u4F1A\u5FFD\u7565\u843D\u5728\u5B50\u5143\u7D20\u4E0A\u7684
-           \u4E8B\u4EF6\uFF08\u5B9E\u6D4B\u70B9 navTitle \u65E0\u6548\u3001\u70B9 nav \u6709\u6548\uFF09\u3002\u6807\u9898\u5360\u6EE1\u7B2C\u4E00\u884C\uFF0C\u624B\u6307\u51E0\u4E4E\u5FC5\u7136\u70B9\u5728
-           \u6807\u9898\u4E0A \u2014\u2014 \u4E0D\u653E\u884C\u7A7F\u900F\u7684\u8BDD\uFF0C\u7528\u6237\u70B9\u8FD4\u56DE\u884C\u7B49\u4E8E\u6CA1\u70B9\u3002 */
-        pointer-events: none !important;
         /* \u4E0D\u53EF\u6298\u884C\u7684\u8D85\u957F token\uFF08\u65E0\u7A7A\u683C\u957F\u4E32\uFF09\u4F1A\u6574\u5757\u6EA2\u51FA\u3001\u628A\u6587\u5B57\u9876\u5230 \u2715 \u4E0B\u9762\u3002
            \u72EC\u7ACB\u9A8C\u6536\u5B9E\u6D4B 81 \u5B57\u7B26\u65E0\u7A7A\u683C\u6807\u9898\u65F6\u6587\u5B57\u53F3\u7AEF 823px\u3001\u4E0E \u2715 \u4EA4\u53E0 707px\xB2\u3002
            overflow-wrap: anywhere \u8BA9\u8FD9\u79CD token \u4E5F\u80FD\u65AD\u884C \u2014\u2014 \u7559\u767D\u53EA\u7BA1\u76D2\u5185\uFF0C\u7BA1\u4E0D\u4F4F\u6EA2\u51FA\u3002 */
@@ -8275,8 +8271,10 @@ function setupSettingsDrilldown() {
     const panel = target.closest(`div${familySelector("SETTINGS", "panel")}`);
     if (!panel) return;
     const nav = panel.querySelector(`nav${familySelector("SETTINGS", "nav")}`);
-    if (!nav || !nav.contains(target)) return;
-    if (target.closest(`button${familySelector("SETTINGS", "navCell")}`)) {
+    const titleHit = Boolean(target.closest(`div${familySelector("SETTINGS", "navTitle")}`));
+    if (!nav && !titleHit) return;
+    if (nav && !nav.contains(target) && !titleHit) return;
+    if (nav && target.closest(`button${familySelector("SETTINGS", "navCell")}`)) {
       panel.setAttribute(SETTINGS_VIEW_ATTR, SETTINGS_VIEW_DETAIL);
       if (nav.scrollTop) nav.scrollTop = 0;
       return;

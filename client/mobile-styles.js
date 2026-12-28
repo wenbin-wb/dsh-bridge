@@ -1137,10 +1137,6 @@ export const MOBILE_STYLES_CSS = `
         min-height: 40px !important;
         display: flex !important;
         align-items: center !important;
-        /* 详情页的「‹ 标题」是返回入口，宿主的点击处理绑在 nav 上且会忽略落在子元素上的
-           事件（实测点 navTitle 无效、点 nav 有效）。标题占满第一行，手指几乎必然点在
-           标题上 —— 不放行穿透的话，用户点返回行等于没点。 */
-        pointer-events: none !important;
         /* 不可折行的超长 token（无空格长串）会整块溢出、把文字顶到 ✕ 下面。
            独立验收实测 81 字符无空格标题时文字右端 823px、与 ✕ 交叠 707px²。
            overflow-wrap: anywhere 让这种 token 也能断行 —— 留白只管盒内，管不住溢出。 */

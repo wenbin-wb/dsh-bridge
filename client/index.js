@@ -4996,10 +4996,14 @@ function setupSettingsDrilldown() {
     const panel = target.closest(`div${familySelector('SETTINGS', 'panel')}`);
     if (!panel) return;
     const nav = panel.querySelector(`nav${familySelector('SETTINGS', 'nav')}`);
-    if (!nav || !nav.contains(target)) return;
+    // 详情页的标题并非 nav 的子节点（实测 nav 在 y=63、navTitle 在 y=19，两者是不同子树），
+    // 只判断 nav.contains(target) 会让「点大字标题返回」失效——这正是手机上最常见的点法。
+    const titleHit = Boolean(target.closest(`div${familySelector('SETTINGS', 'navTitle')}`));
+    if (!nav && !titleHit) return;
+    if (nav && !nav.contains(target) && !titleHit) return;
 
     // 点分类行 → 进入详情页（宿主自身的 onClick 负责切换 activeId，这里不拦截）
-    if (target.closest(`button${familySelector('SETTINGS', 'navCell')}`)) {
+    if (nav && target.closest(`button${familySelector('SETTINGS', 'navCell')}`)) {
       panel.setAttribute(SETTINGS_VIEW_ATTR, SETTINGS_VIEW_DETAIL);
       if (nav.scrollTop) nav.scrollTop = 0;
       return;
@@ -6939,4 +6943,3 @@ function apply(ctx) {
 }
 
 export { name, inject, apply };
-
