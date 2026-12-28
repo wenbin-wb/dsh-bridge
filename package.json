@@ -1,8 +1,8 @@
 {
   "name": "@wenbin_wb/dsh-bridge",
-  "version": "2.17.14",
+  "version": "2.17.15",
   "description": "DSH 远程连接/远程控制插件（remote control）：手机扫码即可在移动端/公网继续用 DeepSeek Harness，人不在电脑前也能接着干。一键局域网二维码、Cloudflare 公网隧道、自建隧道与微信 / QQ / 飞书 / Telegram Bot（多工作区/会话持久化/媒体/卡片审批/流式输出），无需自己搭公网服务器。",
-  "releaseNotes": "【v2.17.14】\n• 修复：自建隧道重连耗尽后无法重新开启，只能重启 DSH\n• 修复：重连耗尽时提示底层网络错误，而非「重连已失败」\n• 依赖：ws / protobufjs / axios / 飞书 SDK 升级，内联产物已同步",
+  "releaseNotes": "【v2.17.15】\n• 修复：手机设置页的关闭按钮与标题错行，点按区域也更居中\n• 修复：超长标题/长链接不再压到关闭按钮上\n• 兼容：适配新版 DSH 的设置入口与首次引导遮罩\n• 修复：详情页点标题区域可正常返回上一级",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
