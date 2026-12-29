@@ -23,8 +23,10 @@
 // 选择器策略（Issue #72）：以结构锚点 `[role="dialog"] nav button` 为主——它不依赖任何
 // CSS-module 哈希，0.1.x 与 0.2.0 实测都命中；宿主前缀（VOzbGW_ / wCInkW_）改由
 // client/host-families.js 运行时解析，仅在解析成功时作为补充选择器。
-import { ABSENT_FAMILY } from './host-families.js';
 import { t } from './locales.mjs';
+
+/** 永不匹配的哨兵前缀（原 host-families.js 常量，随该模块删除而内联）。 */
+const ABSENT_FAMILY = '__dshbr_absent_family';
 
 export const SETTINGS_NAV_MARKER = 'data-dsh-bridge-settings-nav';
 export const SETTINGS_NAV_ICON_STYLE_ID = 'dsh-bridge-settings-nav-icon-style';
