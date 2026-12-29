@@ -1662,29 +1662,56 @@ function renderMobileStyles(template, families = {}) {
 function familiesSignature(families = {}) {
   return Object.keys(families).sort().map((k) => `${k}=${families[k]}`).join("|");
 }
+function mutationsMayChangeFamilies(records) {
+  for (const m of records) {
+    if (m.type === "childList") {
+      for (const n of m.addedNodes) if (n.nodeType === 1) return true;
+      for (const n of m.removedNodes) if (n.nodeType === 1) return true;
+    }
+  }
+  return false;
+}
+var WATCH_BACKOFF_MAX_MS = 600;
+var WATCH_QUIET_RESET_MS = 1500;
 function watchHostFamilies(onChange, opts = {}) {
   const doc = opts.doc ?? globalThis.document;
   const slots = opts.slots ?? FAMILY_SLOTS;
-  const debounceMs = opts.debounceMs ?? 120;
+  const baseMs = opts.debounceMs ?? 120;
   if (!doc || typeof doc.addEventListener !== "function" || typeof MutationObserver === "undefined") {
     return () => {
     };
   }
   let timer = null;
+  let pending = 0;
+  let lastRunAt = -Infinity;
   const run = () => {
     timer = null;
+    lastRunAt = Date.now();
     onChange(resolveHostFamilies(doc, slots));
   };
-  const observer = new MutationObserver(() => {
+  const nextDelay = () => {
+    const since = Date.now() - lastRunAt;
+    if (since >= WATCH_QUIET_RESET_MS) return baseMs;
+    const maxMs = Math.max(baseMs, WATCH_BACKOFF_MAX_MS);
+    const t2 = Math.max(0, since) / WATCH_QUIET_RESET_MS;
+    return Math.round(maxMs - (maxMs - baseMs) * t2);
+  };
+  const observer = new MutationObserver((records) => {
+    if (!mutationsMayChangeFamilies(records)) {
+      pending += 1;
+      return;
+    }
     if (timer) return;
-    timer = setTimeout(run, debounceMs);
+    timer = setTimeout(run, nextDelay());
   });
   observer.observe(doc.documentElement ?? doc.body, { childList: true, subtree: true });
-  return () => {
+  const stop = () => {
     if (timer) clearTimeout(timer);
     timer = null;
     observer.disconnect();
   };
+  stop.filteredCount = () => pending;
+  return stop;
 }
 
 // client/panel-locales.mjs
@@ -8213,9 +8240,16 @@ function publishHostFamilies(result) {
   const root = document.documentElement;
   if (!root) return;
   try {
-    root.setAttribute("data-dshbr-families", JSON.stringify(result.families));
-    root.setAttribute("data-dshbr-family-sources", JSON.stringify(result.sources));
-    root.setAttribute("data-dshbr-compat", result.compat ?? (result.degraded ? "degraded" : "ok"));
+    const next = {
+      "data-dshbr-families": JSON.stringify(result.families),
+      // 每个槽位的取值来源也一并公开：单看前缀无法判断"这是探测到的、还是按基线假设的"，
+      // 而后者正是需要盯住的静默面（独立验收要求把 unverified 显性化）。
+      "data-dshbr-family-sources": JSON.stringify(result.sources),
+      "data-dshbr-compat": result.compat ?? (result.degraded ? "degraded" : "ok")
+    };
+    for (const [name2, value] of Object.entries(next)) {
+      if (root.getAttribute(name2) !== value) root.setAttribute(name2, value);
+    }
   } catch {
   }
 }
