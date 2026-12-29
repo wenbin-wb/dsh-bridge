@@ -22,7 +22,7 @@ const themeTokens = readFileSync(resolve(repoRoot, 'client/theme-tokens.js'), 'u
 const rawBundle = readFileSync(resolve(repoRoot, 'client/client.js'), 'utf8');
 const fixture = JSON.parse(readFileSync(resolve(repoRoot, 'test/fixtures/dsh-design-tokens.json'), 'utf8'));
 
-const allClientSources = ['client/index.js', 'client/mobile-styles.js', 'client/theme-tokens.js', 'client/unlock-manager.js']
+const allClientSources = ['client/index.js', 'client/theme-tokens.js', 'client/unlock-manager.js']
   .map((f) => readFileSync(resolve(repoRoot, f), 'utf8')).join('\n');
 
 const DSH_DEFINED = new Set(fixture.dshDefinedAndReferenced);
@@ -153,18 +153,7 @@ test('调用点：修复后的配色确实进了源码与产物', () => {
   assert.match(rawBundle, /dsh-bridge-theme-tokens/, '产物缺少主题令牌注入，请运行 npm run build:client');
 });
 
-test('主题令牌：深色补丁与移动端样式解耦（不再只在移动端生效）', () => {
-  // 原深色补丁写在 MOBILE_STYLES_CSS 里，移动端让位时会被一起让掉
+test('主题令牌：apply() 无条件注入（不再依赖移动端样式层）', () => {
   assert.match(indexSource, /injectThemeTokens\(\);/, 'apply() 必须无条件注入主题令牌');
   assert.match(themeTokens, /body\[data-ds-dark-theme\]/, 'theme-tokens.js 必须含深色补丁');
-  assert.match(
-    readFileSync(resolve(repoRoot, 'client/mobile-styles.js'), 'utf8'),
-    /深色模式适配已迁移到 client\/theme-tokens\.js/,
-    'mobile-styles.js 应保留迁移说明（防止有人把深色补丁搬回去）',
-  );
-  assert.doesNotMatch(
-    readFileSync(resolve(repoRoot, 'client/mobile-styles.js'), 'utf8'),
-    /--dsw-alias-state-warn-bg/,
-    '深色补丁不得再留在移动端样式里（会让位时失效）',
-  );
 });

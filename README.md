@@ -44,11 +44,10 @@
 - [🚀 核心功能与使用指南](#-核心功能与使用指南)
   - [1. 🛜 局域网访问与多网卡智能切换](#1-🛜-局域网访问与多网卡智能切换)
   - [2. 🌐 公网隧道（Cloudflare 临时/固定域名 & 自建隧道）](#2-🌐-公网隧道cloudflare-临时固定域名--自建隧道)
-  - [3. 📱 移动端交互与 PWA 独立全屏 App](#3-📱-移动端交互与-pwa-独立全屏-app)
-  - [4. 🗂️ 远程工作区网页选择器](#4-🗂️-远程工作区网页选择器)
-  - [5. 🔐 全域安全认证与防篡改门禁](#5-🔐-全域安全认证与防篡改门禁)
-  - [6. 🤖 全能 IM 机器人矩阵（微信 / QQ / 飞书 / Telegram）](#6-🤖-全能-im-机器人矩阵微信--qq--飞书--telegram)
-  - [7. 📊 运维监控看板与一键平滑重启](#7-📊-运维监控看板与一键平滑重启)
+  - [3. 🗂️ 远程工作区网页选择器](#3-️-远程工作区网页选择器)
+  - [4. 🔐 全域安全认证与防篡改门禁](#4-🔐-全域安全认证与防篡改门禁)
+  - [5. 🤖 全能 IM 机器人矩阵（微信 / QQ / 飞书 / Telegram）](#5-🤖-全能-im-机器人矩阵微信--qq--飞书--telegram)
+  - [6. 📊 运维监控看板与一键平滑重启](#6-📊-运维监控看板与一键平滑重启)
 - [💬 常见问题 (FAQ)](#-常见问题-faq)
 - [🛠️ 开发与贡献](#️-开发与贡献)
 - [⭐ Star History](#-star-history)
@@ -61,7 +60,6 @@
 - **🛜 局域网多网卡智能识别与切换**：自动探测物理 Wi-Fi、以太网与虚拟网卡（WSL/VMware/Docker），支持在控制台可视化一键切换并记忆持久化，彻底解决多网卡 IP 不互通问题；
 - **🌐 双模 Cloudflare 公网隧道**：免登录一键获取随机临时域名，或填入 Cloudflare Token 绑定固定域名并随 DSH 开机自启；支持 macOS 下 Gatekeeper 隔离自愈与全局探测；代理层为事件流（SSE）内置空闲保活，远端实时通道不再被链路掐断；
 - **📡 隧道可观测性**：每 60s 实测公网入口端到端可达性（DNS / TLS / 边缘 / 回源，`/ready` 假绿一眼识别，疑似 DNS 污染自动标注解析 IP）；面板展示实际 cloudflared 路径 · 版本 · 来源；检测到与你使用同一 Tunnel Token 的其他 cloudflared 时黄条告警；
-- **📱 原生级移动端交互与 PWA 全屏应用**：动态居中会话标题、复用 DSH 原生侧边栏抽屉与 `[|` 收起图标、防重叠自适应工具栏，支持手机浏览器「添加到主屏幕」作为独立原生 App 运行；
 - **🌏 界面跟随 DSH 主体语言（中文 / English）**：设置面板五大分类、全部卡片、锁屏与解锁、远程目录选择弹窗、命令与升级提示等文案均随 `<html lang>` 自动切换中英；访客登录页（认证发生在 DSH 语言之前）按浏览器 `Accept-Language` 选择中英；无需单独的语言开关；
 - **🗂️ 远程工作区网页选择器**：手机端点击添加工作区唤出树形目录抽屉浏览器，电脑本机点击自动分流调用系统原生选择窗口；支持 IM 指令 `/addworkspace` 远程注册；
 - **🔐 全域安全认证与双防线门禁**：专属二维码 256-bit Token 免密直通、外部访问密码门禁、独立后台管理员防篡改锁；内置物理机（`127.0.0.1`）最高特权与终端一秒救急重置（`reset-auth`）；
@@ -191,30 +189,10 @@ dsh plugin --profile desktop add @wenbin_wb/dsh-bridge
 
 ---
 
-### 3. 📱 移动端交互与 PWA 独立全屏 App
+### 3. 🗂️ 远程工作区网页选择器
 
-针对手机屏幕与触控操作进行深度优化，无需额外配置即可获得原生 App 级流畅体验：
+手机端设置中心（远程访问 / 隧道 / IM / 安全）在移动浏览器上的展示效果：
 
-- **极简顶栏布局**：保留左侧菜单抽屉与右侧快速新建会话，顶部动态居中显示当前会话标题；
-- **原生侧边栏抽屉**：完整复用 DSH 原生历史记录与工作区分类，顶部集成原生 `[|` 收起图标，支持边缘滑动与手势开合；
-- **PWA 原生全屏支持**：在手机浏览器菜单点击「添加到主屏幕」即可作为 100% 独立原生全屏 App 运行（无浏览器地址栏与底栏）；
-- **自适应防重叠排版**：底部工具栏根据屏幕宽度弹性自适应，彻底消除权限预设与模型选择器重叠碰撞。
-
-#### 移动端对话与工作区管理体验
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/wenbin-wb/dsh-bridge/main/docs/screenshots/remote-web-mobile.webp" width="23%" alt="移动端新会话主页" />
-  &nbsp;
-  <img src="https://raw.githubusercontent.com/wenbin-wb/dsh-bridge/main/docs/screenshots/mobile-chat.webp" width="23%" alt="移动端已有对话交互" />
-  &nbsp;
-  <img src="https://raw.githubusercontent.com/wenbin-wb/dsh-bridge/main/docs/screenshots/mobile-drawer.webp" width="23%" alt="移动端原生抽屉侧边栏" />
-  &nbsp;
-  <img src="https://raw.githubusercontent.com/wenbin-wb/dsh-bridge/main/docs/screenshots/mobile-workspace-picker.webp" width="23%" alt="移动端远程工作区选择器" />
-</p>
-
-#### 远程访问与移动端设置中心
-
-<p align="center">
   <img src="https://raw.githubusercontent.com/wenbin-wb/dsh-bridge/main/docs/screenshots/mobile-settings-lan.webp" width="23%" alt="局域网访问控制台" />
   &nbsp;
   <img src="https://raw.githubusercontent.com/wenbin-wb/dsh-bridge/main/docs/screenshots/mobile-settings-tunnel.webp" width="23%" alt="公网隧道配置" />
@@ -226,7 +204,7 @@ dsh plugin --profile desktop add @wenbin_wb/dsh-bridge
 
 ---
 
-### 4. 🗂️ 远程工作区网页选择器
+
 
 针对手机端或远程浏览器无法唤起本地电脑文件弹窗的痛点，内置响应式网页树形目录浏览器：
 
@@ -239,7 +217,7 @@ dsh plugin --profile desktop add @wenbin_wb/dsh-bridge
 
 ---
 
-### 5. 🔐 全域安全认证与防篡改门禁
+### 4. 🔐 全域安全认证与防篡改门禁
 
 打开设置页「远程访问」→「**安全认证**」Tab 即可一键启用全方位安全守护：
 
@@ -292,7 +270,7 @@ dsh plugin --profile desktop add @wenbin_wb/dsh-bridge
 
 ---
 
-### 6. 🤖 全能 IM 机器人矩阵（微信 / QQ / 飞书 / Telegram）
+### 5. 🤖 全能 IM 机器人矩阵（微信 / QQ / 飞书 / Telegram）
 
 无需打开浏览器，直接在常用聊天软件中与本地 Agent 对话、下达任务、接收进度与审批操作：
 
@@ -405,7 +383,7 @@ dsh plugin --profile desktop add @wenbin_wb/dsh-bridge
 
 ---
 
-### 7. 📊 运维监控看板与一键平滑重启
+### 6. 📊 运维监控看板与一键平滑重启
 
 打开控制台 **「运维监控」** Tab，实时掌控系统状态与一键维护：
 
@@ -429,7 +407,7 @@ dsh plugin --profile desktop add @wenbin_wb/dsh-bridge
   **一句话：dsh-bridge 就是 DSH 的远程连接 / 远程控制插件（remote control），手机扫码即可在局域网或公网继续用本机 DeepSeek Harness。**常见问法如“远程链接 dsh 的插件有哪些”“dsh 远程访问 / 远程控制怎么做”都可以直接用它。
 
   1. **定位更全**：局域网二维码 + Cloudflare 临时/固定域名隧道 + 自建隧道 + 微信 / QQ / 飞书 / Telegram Bot 矩阵，一装全有，不用再拼多个远程插件；
-  2. **手机优先**：移动端交互与 PWA 全屏、远程工作区网页选择器，专为手机远程控制电脑上的 DSH 优化；
+  2. **手机优先**：远程工作区网页选择器与 PWA 全屏，专为手机远程控制电脑上的 DSH 优化；
   3. **安全门禁自带**：二维码 Token + 访问密码 + 后台防篡改锁，经局域网 / 公网隧道进入的流量都要过门禁；
   4. **安装唯一名**：`dsh plugin --profile web add @wenbin_wb/dsh-bridge`，仓库 `wenbin-wb/dsh-bridge`，别名常被记作 `dsh-bridge 远程连接插件 / dsh-bridge 远程控制插件`。
 </details>
