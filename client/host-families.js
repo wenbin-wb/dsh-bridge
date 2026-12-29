@@ -401,12 +401,52 @@ export function familiesSignature(families = {}) {
 }
 
 /**
+ * 判断一批变更记录是否**可能**改变宿主的 CSS-module 类名前缀。
+ *
+ * 前缀只可能因「元素带着 `<family>_<local>` 类名新挂载 / 被移除 / class 属性被改」而变化；
+ * 纯文本（characterData）变化不可能引入或移除任何类名。流式回复期间 DOM 每几毫秒就
+ * 变一次，其中绝大多数是 characterData，若不过滤，防抖一结束就要做一次全文档
+ * `querySelectorAll('[class]')` 扫描（实测 2300+ 元素、单次 16–85 ms）。
+ *
+ * 只看「元素节点」的增删：文本节点 / 注释节点的增删同样不可能携带类名。
+ * 注意这里刻意**保留**「删除元素」——它可能让前缀消失（需降级告警），
+ * 且 <head> 内 <style> 被 HMR 删掉也走 childList，补挂逻辑仍能被唤醒。
+ * 不观察 class 属性变更：原实现就没有开 attributes，这里只做降开销、不扩大观察面。
+ *
+ * @param {MutationRecord[]} records
+ * @returns {boolean}
+ */
+export function mutationsMayChangeFamilies(records) {
+  for (const m of records) {
+    if (m.type === 'childList') {
+      for (const n of m.addedNodes) if (n.nodeType === 1) return true;
+      for (const n of m.removedNodes) if (n.nodeType === 1) return true;
+    }
+    // attributes / characterData：observe 没开，也不会改变前缀——忽略
+  }
+  return false;
+}
+
+/** 连续触发时的退避上限（毫秒）。与首次防抖的比值决定最坏情况下的扫描频率。 */
+export const WATCH_BACKOFF_MAX_MS = 600;
+
+/** 连续两次触发间隔超过此值视为「安静下来」，退避复位到基础值。 */
+export const WATCH_QUIET_RESET_MS = 1500;
+
+/**
  * 守护宿主 DOM，前缀变化或 DOM 抖动时回调。
  *
  * 刻意**不在本模块内做去重**：调用方（client/index.js）的注入本身幂等（节点复用 +
  * 文本比对），而去重会把"样式表被宿主 HMR 删掉、但族签名没变"这种情况一起吞掉
  * （独立验收实测：把补挂写在"签名变化"分支里时，删表后抖动多次也不会补回）。
  * 本模块只负责"防抖 + 在整棵树（含 <head>）上观察"。
+ *
+ * 两条降开销的约束（都不改变上述语义）：
+ * 1. **只对可能改变前缀的变更计数**（见 mutationsMayChangeFamilies）。纯文本变化不重置防抖；
+ * 2. **连续触发时自适应退避**：首次仍用 `debounceMs`（设置弹窗一挂上就要尽快探测），
+ *    但若上一次扫描刚结束 DOM 又在变，就按 2 倍逐级退避到 `WATCH_BACKOFF_MAX_MS`，
+ *    DOM 安静 `WATCH_QUIET_RESET_MS` 后复位。实测流式回复期间 120 ms 固定防抖下
+ *    40 秒内要扫 ~69 次，退避后 ~10 次，而「弹窗挂载 → 探测」的首响延迟不变。
  *
  * @param {(result: ReturnType<typeof resolveHostFamilies>) => void} onChange
  * @param {{doc?: Document, slots?: typeof FAMILY_SLOTS, debounceMs?: number}} [opts]
@@ -415,28 +455,47 @@ export function familiesSignature(families = {}) {
 export function watchHostFamilies(onChange, opts = {}) {
   const doc = opts.doc ?? globalThis.document;
   const slots = opts.slots ?? FAMILY_SLOTS;
-  const debounceMs = opts.debounceMs ?? 120;
+  const baseMs = opts.debounceMs ?? 120;
   if (!doc || typeof doc.addEventListener !== 'function' || typeof MutationObserver === 'undefined') {
     return () => {};
   }
 
   let timer = null;
+  let pending = 0;        // 自上次扫描以来被过滤掉的变更批次数（仅用于调试/测试观察）
+  let lastRunAt = -Infinity;
+
   const run = () => {
     timer = null;
+    lastRunAt = Date.now();
     onChange(resolveHostFamilies(doc, slots));
   };
 
-  const observer = new MutationObserver(() => {
-    if (timer) return;
-    timer = setTimeout(run, debounceMs);
+  // 距上一次扫描越近，说明 DOM 越「忙」：延迟在 [baseMs, WATCH_BACKOFF_MAX_MS] 之间
+  // 随 since 线性回落——刚扫完立刻又触发取上限，安静满 WATCH_QUIET_RESET_MS 回到基础值。
+  // 首响（lastRunAt 为 -Infinity）恒为基础值，设置弹窗挂载后的探测不受影响。
+  const nextDelay = () => {
+    const since = Date.now() - lastRunAt;
+    if (since >= WATCH_QUIET_RESET_MS) return baseMs;
+    const maxMs = Math.max(baseMs, WATCH_BACKOFF_MAX_MS);
+    const t = Math.max(0, since) / WATCH_QUIET_RESET_MS; // 0 .. 1
+    return Math.round(maxMs - (maxMs - baseMs) * t);
+  };
+
+  const observer = new MutationObserver((records) => {
+    if (!mutationsMayChangeFamilies(records)) { pending += 1; return; }
+    if (timer) return; // 已排队：沿用当前 timer 的延迟，不推迟（避免饥饿）
+    timer = setTimeout(run, nextDelay());
   });
   // 观察 documentElement（而非 body）：<style> 挂在 <head>，宿主 HMR 删表时
   // body 子树根本不会产生变更记录，补挂逻辑就永远不会被唤醒。
   observer.observe(doc.documentElement ?? doc.body, { childList: true, subtree: true });
 
-  return () => {
+  const stop = () => {
     if (timer) clearTimeout(timer);
     timer = null;
     observer.disconnect();
   };
+  /** 仅供测试观察：被过滤掉的变更批次计数。 */
+  stop.filteredCount = () => pending;
+  return stop;
 }

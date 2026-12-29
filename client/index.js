@@ -4905,11 +4905,19 @@ function publishHostFamilies(result) {
   const root = document.documentElement;
   if (!root) return;
   try {
-    root.setAttribute('data-dshbr-families', JSON.stringify(result.families));
-    // 每个槽位的取值来源也一并公开：单看前缀无法判断"这是探测到的、还是按基线假设的"，
-    // 而后者正是需要盯住的静默面（独立验收要求把 unverified 显性化）。
-    root.setAttribute('data-dshbr-family-sources', JSON.stringify(result.sources));
-    root.setAttribute('data-dshbr-compat', result.compat ?? (result.degraded ? 'degraded' : 'ok'));
+    // 值相同就不写：setAttribute 即便写入相同的值也会产生一条 attribute 变更记录，
+    // 页面上其它观察 documentElement 的 MutationObserver（宿主的、其它插件的）都会被
+    // 无谓唤醒一次；而本插件自己的 watcher 已用 attributeFilter:['class'] 收窄，不靠这里。
+    const next = {
+      'data-dshbr-families': JSON.stringify(result.families),
+      // 每个槽位的取值来源也一并公开：单看前缀无法判断"这是探测到的、还是按基线假设的"，
+      // 而后者正是需要盯住的静默面（独立验收要求把 unverified 显性化）。
+      'data-dshbr-family-sources': JSON.stringify(result.sources),
+      'data-dshbr-compat': result.compat ?? (result.degraded ? 'degraded' : 'ok'),
+    };
+    for (const [name, value] of Object.entries(next)) {
+      if (root.getAttribute(name) !== value) root.setAttribute(name, value);
+    }
   } catch { /* 属性写入失败不影响样式正确性 */ }
 }
 

@@ -13,11 +13,15 @@ import { fileURLToPath } from 'node:url';
 import {
   ABSENT_FAMILY,
   FAMILY_SLOTS,
+  WATCH_BACKOFF_MAX_MS,
+  WATCH_QUIET_RESET_MS,
   familyFromClasses,
   familiesSignature,
+  mutationsMayChangeFamilies,
   referencedSlots,
   renderMobileStyles,
   resolveHostFamilies,
+  watchHostFamilies,
 } from '../client/host-families.js';
 import { MOBILE_STYLES_CSS } from '../client/mobile-styles.js';
 
@@ -308,3 +312,120 @@ test('familiesSignature：前缀或降级状态变化才会变', () => {
   assert.equal(familiesSignature({ A: 'x', B: 'y' }), familiesSignature({ B: 'y', A: 'x' }));
   assert.notEqual(familiesSignature({ A: 'x' }), familiesSignature({ A: 'z' }));
 });
+
+// ---------- watchHostFamilies：流式输出期间不得被纯文本变化反复唤醒 ----------
+//
+// 背景（实测，DSH 0.4.0-rc.1 桌面版）：流式回复期间 DOM 每几毫秒变一次，其中绝大多数是
+// characterData；原实现任何变更都重置 120 ms 防抖，于是每 ~120–200 ms 就做一次全文档
+// `querySelectorAll('[class]')`（2300+ 元素、单次 16–85 ms），40 秒内扫了 69 次。
+// JS CPU profile 里 buildClassIndex 是最大的具名 JS 热点（self 703 ms / 50 s 窗口）。
+
+const rec = (type, extra = {}) => ({ type, addedNodes: [], removedNodes: [], ...extra });
+const el = () => ({ nodeType: 1 });
+const text = () => ({ nodeType: 3 });
+
+/** watcher 专用 doc：watchHostFamilies 的守卫要求 doc.addEventListener 是函数。 */
+function watcherDoc(classIndex) {
+  return { ...indexOnlyDoc(classIndex), addEventListener: () => {} };
+}
+
+test('mutationsMayChangeFamilies：characterData / 纯文本节点增删一律忽略', () => {
+  assert.equal(mutationsMayChangeFamilies([rec('characterData')]), false);
+  assert.equal(mutationsMayChangeFamilies([rec('attributes', { attributeName: 'class' })]), false, 'observe 未开 attributes，即便收到也不应触发');
+  assert.equal(mutationsMayChangeFamilies([rec('childList', { addedNodes: [text()], removedNodes: [text()] })]), false);
+  assert.equal(mutationsMayChangeFamilies([]), false);
+});
+
+test('mutationsMayChangeFamilies：元素增删必须触发', () => {
+  // 新元素挂载 → 可能带来新的 <family>_<local>
+  assert.equal(mutationsMayChangeFamilies([rec('childList', { addedNodes: [el()] })]), true);
+  // 元素移除 → 可能让前缀消失（resolveHostFamilies 据此发降级告警）
+  assert.equal(mutationsMayChangeFamilies([rec('childList', { removedNodes: [el()] })]), true);
+  // 混合批次：只要有一条命中就触发
+  assert.equal(mutationsMayChangeFamilies([rec('characterData'), rec('childList', { addedNodes: [text(), el()] })]), true);
+});
+
+/** 可控的 MutationObserver 替身：记录 observe 选项，允许测试直接投递变更批次。
+ *  fn 是 async：必须等它真正结束再恢复 globalThis，否则 await 让出事件循环期间 Fake 已被换回。 */
+async function withFakeMutationObserver(fn) {
+  const instances = [];
+  const Real = globalThis.MutationObserver;
+  class FakeMutationObserver {
+    constructor(callback) { this.callback = callback; this.disconnected = false; this.options = null; instances.push(this); }
+    observe(target, options) { this.target = target; this.options = options; }
+    disconnect() { this.disconnected = true; }
+  }
+  globalThis.MutationObserver = FakeMutationObserver;
+  try {
+    return await fn(instances);
+  } finally {
+    globalThis.MutationObserver = Real;
+  }
+}
+
+/** 用 node:test 的 mock.timers 跑一段虚拟时间，并在中途投递变更。 */
+async function drive(observer, watch, steps) {
+  const { mock } = await import('node:test');
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    const stop = watch();
+    const obs = observer(); // observer 在 watch() 内部才被创建
+    const results = [];
+    for (const step of steps) {
+      mock.timers.tick(step.advanceMs ?? 0);
+      if (step.records) obs.callback(step.records);
+      results.push(step.probe ? step.probe() : null);
+    }
+    stop();
+    return results;
+  } finally {
+    mock.timers.reset();
+  }
+}
+
+test('watchHostFamilies：纯 characterData 变化不触发重新探测', async () => withFakeMutationObserver(async (instances) => {
+  const doc = watcherDoc(['wCInkW_overlay']);
+  let calls = 0;
+  const watch = () => watchHostFamilies(() => { calls += 1; }, { doc });
+  return drive(() => instances[0], watch, [
+    { records: [rec('characterData')], advanceMs: 500 },
+    { records: [rec('childList', { addedNodes: [text()] })], advanceMs: 500 },
+    { records: [rec('characterData'), rec('childList', { removedNodes: [text()] })], advanceMs: 500 },
+    { advanceMs: 2000, probe: () => calls },
+  ]).then((results) => {
+    assert.equal(results.at(-1), 0, '纯文本变化不应触发任何一次探测');
+    assert.deepEqual(instances[0].options, { childList: true, subtree: true }, '观察面与原实现一致：不扩大到 attributes');
+    assert.equal(instances[0].disconnected, true, '清理函数必须断开 observer');
+  });
+}));
+
+test('watchHostFamilies：元素挂载按基础防抖触发；<head> 内 <style> 删除（HMR）仍触发', async () => withFakeMutationObserver(async (instances) => {
+  const doc = watcherDoc(['wCInkW_overlay']);
+  let calls = 0;
+  const watch = () => watchHostFamilies(() => { calls += 1; }, { doc, debounceMs: 100 });
+  return drive(() => instances[0], watch, [
+    { records: [rec('childList', { addedNodes: [el()] })], advanceMs: 50, probe: () => calls },   // fire 在 t=50，timer 到期 t=150
+    { advanceMs: 110, probe: () => calls },                                                      // t=160：已触发 1 次
+    { advanceMs: WATCH_QUIET_RESET_MS + 10 },                                                     // 安静足够久 → 退避复位
+    { records: [rec('childList', { removedNodes: [{ nodeType: 1, tagName: 'STYLE' }] })], advanceMs: 50, probe: () => calls }, // fire 在 t=1670，基础延迟 100ms → timer t=1770
+    { advanceMs: 110, probe: () => calls },                                                      // t=1780：再触发 1 次
+  ]).then((results) => {
+    assert.deepEqual(results.filter((r) => r !== null), [0, 1, 1, 2]);
+  });
+}));
+
+test('watchHostFamilies：DOM 持续抖动时延迟退避到上限，安静后回到基础值', async () => withFakeMutationObserver(async (instances) => {
+  const doc = watcherDoc(['wCInkW_overlay']);
+  const seen = [];
+  const watch = () => watchHostFamilies(() => { seen.push('run'); }, { doc, debounceMs: 100 });
+  // 连续两次触发都紧跟在上一次扫描之后：第二次的延迟应明显大于基础值，且不超过上限。
+  return drive(() => instances[0], watch, [
+    { records: [rec('childList', { addedNodes: [el()] })], advanceMs: 100 },  // run #1（首响 100ms）
+    { records: [rec('childList', { addedNodes: [el()] })], advanceMs: 100, probe: () => seen.length }, // 刚扫完就再触发 → 延迟接近上限
+    { advanceMs: WATCH_BACKOFF_MAX_MS, probe: () => seen.length },           // 等到上限时刻：应已跑 #2
+  ]).then((results) => {
+    assert.equal(results[1], 1, '基础防抖刚过、退避延迟未到，不应已跑第二次');
+    assert.equal(results[2], 2, '退避延迟到期后应跑第二次');
+    assert.ok(WATCH_BACKOFF_MAX_MS >= 100 && WATCH_QUIET_RESET_MS > WATCH_BACKOFF_MAX_MS, '常量关系：quiet > max >= base');
+  });
+}));
