@@ -75,19 +75,31 @@ test('currentProfileName：桌面端 desktop，其余 web', () => {
   );
 });
 
-test('P0：桌面端 restartDsh 直接拒绝，绝不派生 helper（不调用 spawn）', async () => {
+test('P0：桌面端非 Windows / 开发模式仍直接拒绝，绝不派生 helper（不调用 spawn）', async () => {
   const service = makeService();
   let spawned = false;
-  const result = await service.restartDsh({
+  const refusal = () => { spawned = true; throw new Error('must not spawn'); };
+  const linux = await service.restartDsh({
     processVersions: DESKTOP_VERSIONS,
     argv1: DESKTOP_ARGV1,
-    spawnImpl: () => { spawned = true; throw new Error('must not spawn'); },
+    platform: 'linux',
+    spawnImpl: refusal,
     scheduleExit: () => {},
   });
-  assert.equal(result.ok, false);
-  assert.equal(result.desktopManaged, true);
-  assert.match(result.error, /桌面版/);
-  assert.equal(spawned, false, '桌面端重启绝不能派生任何子进程');
+  assert.equal(linux.ok, false);
+  assert.equal(linux.desktopManaged, true);
+  assert.match(linux.error, /桌面版/);
+  const dev = await service.restartDsh({
+    processVersions: DESKTOP_VERSIONS,
+    argv1: DESKTOP_ARGV1,
+    platform: 'win32',
+    env: { DSH_DESKTOP_DEV_APP: '1' },
+    spawnImpl: refusal,
+    scheduleExit: () => {},
+  });
+  assert.equal(dev.ok, false);
+  assert.equal(dev.desktopManaged, true);
+  assert.equal(spawned, false, '未验证的桌面形态绝不能派生任何子进程');
 });
 
 test('P0：非桌面端 restartDsh 不受桌面拦截影响', async () => {
